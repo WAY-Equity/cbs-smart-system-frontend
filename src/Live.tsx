@@ -1,7 +1,8 @@
 // Screens backed by the real API: 物件 and 取引先 (login is Auth0, see session.ts).
 // Plain Japanese, large touch targets, one action per button.
 import {useEffect, useRef, useState} from 'react';
-import {Search, Download, Plus, ChevronRight, X, CheckCircle2, Building2, RefreshCw, ArrowUp, ArrowDown, ArrowUpDown} from 'lucide-react';
+import {DataTable, Pager, PrefsButton, useTablePrefs, type Column} from './DataTable';
+import {Search, Download, Plus, ChevronRight, X, CheckCircle2, Building2, RefreshCw} from 'lucide-react';
 import {
   api, downloadCsv, query, ApiError,
   type Session, type Lookups, type Page, type PropertyRow, type PropertyDetail, type PartyRow, type PartyDetail, type HistoryEntry,
@@ -101,35 +102,30 @@ function toForm(p: PropertyRow | null, defaultDept: string): PropertyForm {
   };
 }
 
-// Column sorting is done by the API (?sort=key / ?sort=-key), because the
-// table loads 50 rows at a time. Clicking a header: ascending, descending,
-// then back to the default order.
-function nextSort(cur: string, key: string) {
-  return cur === key ? '-' + key : cur === '-' + key ? '' : key;
-}
 
-function SortButton({k, sort, onSort, children}: {k: string; sort: string; onSort: (s: string) => void; children: string}) {
-  const dir = sort === k ? 'ascending' : sort === '-' + k ? 'descending' : null;
-  const Icon = dir === 'ascending' ? ArrowUp : dir === 'descending' ? ArrowDown : ArrowUpDown;
-  return <button type="button" className={'sort-button' + (dir ? ' sorted' : '')} onClick={() => onSort(nextSort(sort, k))}
-    title={`${children}で並べ替え`}>{children}<Icon size={12} aria-hidden/></button>;
-}
-
-function SortTh({k, sort, onSort, children}: {k: string; sort: string; onSort: (s: string) => void; children: string}) {
-  const dir = sort === k ? 'ascending' : sort === '-' + k ? 'descending' : undefined;
-  return <th aria-sort={dir}><SortButton k={k} sort={sort} onSort={onSort}>{children}</SortButton></th>;
-}
+const propertyColumns: Column<PropertyRow>[] = [
+  {id: 'name', label: '物件名', sortKey: 'name', required: true, render: p => <>
+    <button className="row-title" onClick={e => { e.stopPropagation(); (e.currentTarget.closest('tr') as HTMLElement | null)?.click(); }}>{p.name}</button>
+    {p.aliases.length > 0 && <small>別名：{p.aliases.join('、')}</small>}</>},
+  {id: 'code', label: '物件コード', sortKey: 'code', render: p => p.propertyCode},
+  {id: 'customer', label: '取引先', sortKey: 'customer', render: p => p.customerName || '未設定'},
+  {id: 'department', label: '部署', sortKey: 'department', render: p => p.departmentName || '未設定'},
+  {id: 'owner', label: '当社担当', sortKey: 'owner', render: p => p.ownerName || '未設定'},
+  {id: 'status', label: '状態', sortKey: 'status', render: p => <StatusBadge value={p.status}/>},
+  {id: 'updated', label: '最終更新', sortKey: 'updated', hidden: true, render: p => fmtDate(p.updatedAt)},
+];
 
 export function LiveProperties({session, lookups, branch, onAuthError, notify, initialQ = ''}: Common & {branch: string; initialQ?: string}) {
   const [q, setQ] = useState(initialQ);
   const [status, setStatus] = useState('');
   const [sort, setSort] = useState('');
-  const [limit, setLimit] = useState(50);
+  const [page, setPage] = useState(1);
+  const [prefs, setPrefs] = useTablePrefs('cbs-table-properties', propertyColumns);
   const dq = useDebounced(q);
-  useEffect(() => setLimit(50), [dq, status, branch, sort]);
+  useEffect(() => setPage(1), [dq, status, branch, sort, prefs.pageSize]);
   // A full 物件コード finds the property in any branch.
   const params = {q: dq, status, sort, branch: /^p-?\d{6}$/i.test(dq.trim()) ? '' : branch};
-  const {data, error, loading, reload} = useList<PropertyRow>(session, '/api/v1/properties' + query({...params, limit}), [session], onAuthError);
+  const {data, error, loading, reload} = useList<PropertyRow>(session, '/api/v1/properties' + query({...params, limit: prefs.pageSize, offset: (page - 1) * prefs.pageSize}), [session], onAuthError);
 
   const [openId, setOpenId] = useState<string | null>(null); // '' = new
   const [detail, setDetail] = useState<PropertyDetail | null>(null);
@@ -203,33 +199,18 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
           {Object.entries(statusLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <span className="count">{loading ? '検索中…' : `${data?.total ?? 0}件`}</span>
+        {data && <Pager page={page} pageSize={prefs.pageSize} total={data.total} onPage={setPage}/>}
+        <PrefsButton columns={propertyColumns} prefs={prefs} onChange={setPrefs}/>
       </div>
       {error && <p className="error" role="alert">{error} <button onClick={reload}><RefreshCw size={14}/>再読み込み</button></p>}
       <div className="table-wrap">
-        <table className="live-table">
-          <thead><tr>
-            <th aria-sort={sort === 'name' || sort === 'code' ? 'ascending' : sort === '-name' || sort === '-code' ? 'descending' : undefined}>
-              <SortButton k="name" sort={sort} onSort={setSort}>物件</SortButton> / <SortButton k="code" sort={sort} onSort={setSort}>物件コード</SortButton></th>
-            <SortTh k="customer" sort={sort} onSort={setSort}>取引先</SortTh>
-            <SortTh k="department" sort={sort} onSort={setSort}>部署</SortTh>
-            <SortTh k="owner" sort={sort} onSort={setSort}>当社担当</SortTh>
-            <SortTh k="status" sort={sort} onSort={setSort}>状態</SortTh>
-            <th/></tr></thead>
-          <tbody>{data?.items.map(p => (
-            <tr key={p.id} onClick={() => openProperty(p.id)}>
-              <td data-label="物件"><button className="row-title" onClick={e => { e.stopPropagation(); openProperty(p.id); }}>{p.name}</button>
-                <small>{p.propertyCode}{p.aliases.length ? ` · 別名：${p.aliases.join('、')}` : ''}</small></td>
-              <td data-label="取引先">{p.customerName || '未設定'}</td>
-              <td data-label="部署">{p.departmentName || '未設定'}</td>
-              <td data-label="当社担当">{p.ownerName || '未設定'}</td>
-              <td data-label="状態"><StatusBadge value={p.status}/></td>
-              <td className="live-chevron"><ChevronRight size={18}/></td>
-            </tr>
-          ))}</tbody>
-        </table>
+        {data && <DataTable columns={propertyColumns} prefs={prefs} rows={data.items} sort={sort} onSort={setSort} onOpen={p => openProperty(p.id)}/>}
         {data && !data.items.length && <div className="empty"><Search size={28}/><h3>一致する物件がありません</h3><p>別の言葉（別名・物件コード・取引先名の一部）でも探せます。</p></div>}
       </div>
-      {data && <div className="table-footer">{data.items.length} / {data.total}件を表示 {data.items.length < data.total && <button onClick={() => setLimit(limit + 50)}>さらに表示</button>}</div>}
+      {data && data.total > 0 && <div className="table-footer">
+        <span>{(page - 1) * prefs.pageSize + 1}–{(page - 1) * prefs.pageSize + data.items.length} / {data.total}件</span>
+        <Pager page={page} pageSize={prefs.pageSize} total={data.total} onPage={p => { setPage(p); window.scrollTo({top: 0}); }}/>
+      </div>}
     </section>
 
     <Dialog open={openId !== null} onClose={() => setOpenId(null)}>
@@ -291,15 +272,28 @@ function toPartyForm(p: PartyRow | null): PartyForm {
   };
 }
 
+const kindLabel = (p: PartyRow) => [p.isCustomer && '顧客', p.isVendor && '業者'].filter(Boolean).join('・');
+
+const partyColumns: Column<PartyRow>[] = [
+  {id: 'name', label: '会社名', sortKey: 'name', required: true, render: p => <>
+    <button className="row-title" onClick={e => { e.stopPropagation(); (e.currentTarget.closest('tr') as HTMLElement | null)?.click(); }}>{p.name}</button>
+    {p.aliases.length > 0 && <small>別名：{p.aliases.join('、')}</small>}</>},
+  {id: 'kind', label: '種類', sortKey: 'kind', render: p => kindLabel(p)},
+  {id: 'note', label: '請求・入金メモ', sortKey: 'note', className: 'live-note', render: p => p.billingNote || '未登録'},
+  {id: 'count', label: '物件数', sortKey: 'count', render: p => `${p.propertyCount}件`},
+  {id: 'updated', label: '最終更新', hidden: true, render: p => fmtDate(p.updatedAt)},
+];
+
 export function LiveParties({session, lookups, onAuthError, notify, onOpenProperty}: Common & {onOpenProperty: (code: string) => void}) {
   const [q, setQ] = useState('');
   const [kind, setKind] = useState('');
   const [sort, setSort] = useState('');
-  const [limit, setLimit] = useState(50);
+  const [page, setPage] = useState(1);
+  const [prefs, setPrefs] = useTablePrefs('cbs-table-parties', partyColumns);
   const dq = useDebounced(q);
-  useEffect(() => setLimit(50), [dq, kind, sort]);
+  useEffect(() => setPage(1), [dq, kind, sort, prefs.pageSize]);
   const params = {q: dq, kind, sort};
-  const {data, error, loading, reload} = useList<PartyRow>(session, '/api/v1/parties' + query({...params, limit}), [session], onAuthError);
+  const {data, error, loading, reload} = useList<PartyRow>(session, '/api/v1/parties' + query({...params, limit: prefs.pageSize, offset: (page - 1) * prefs.pageSize}), [session], onAuthError);
   const [openId, setOpenId] = useState<string | null>(null);
   const [detail, setDetail] = useState<PartyDetail | null>(null);
   const [editing, setEditing] = useState(false);
@@ -350,7 +344,6 @@ export function LiveParties({session, lookups, onAuthError, notify, onOpenProper
   }
   const set = (k: keyof PartyForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm({...form, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value});
-  const kindLabel = (p: PartyRow) => [p.isCustomer && '顧客', p.isVendor && '業者'].filter(Boolean).join('・');
 
   return <>
     <div className="live-actions">
@@ -364,30 +357,18 @@ export function LiveParties({session, lookups, onAuthError, notify, onOpenProper
           <option value="">顧客・業者すべて</option><option value="customer">顧客</option><option value="vendor">業者</option>
         </select>
         <span className="count">{loading ? '検索中…' : `${data?.total ?? 0}件`}</span>
+        {data && <Pager page={page} pageSize={prefs.pageSize} total={data.total} onPage={setPage}/>}
+        <PrefsButton columns={partyColumns} prefs={prefs} onChange={setPrefs}/>
       </div>
       {error && <p className="error" role="alert">{error} <button onClick={reload}><RefreshCw size={14}/>再読み込み</button></p>}
       <div className="table-wrap">
-        <table className="live-table">
-          <thead><tr>
-            <SortTh k="name" sort={sort} onSort={setSort}>会社名</SortTh>
-            <SortTh k="kind" sort={sort} onSort={setSort}>種類</SortTh>
-            <SortTh k="note" sort={sort} onSort={setSort}>請求・入金メモ</SortTh>
-            <SortTh k="count" sort={sort} onSort={setSort}>物件数</SortTh>
-            <th/></tr></thead>
-          <tbody>{data?.items.map(p => (
-            <tr key={p.id} onClick={() => openParty(p.id)}>
-              <td data-label="会社名"><button className="row-title" onClick={e => { e.stopPropagation(); openParty(p.id); }}>{p.name}</button>
-                {p.aliases.length > 0 && <small>別名：{p.aliases.join('、')}</small>}</td>
-              <td data-label="種類">{kindLabel(p)}</td>
-              <td data-label="請求・入金メモ" className="live-note">{p.billingNote || '未登録'}</td>
-              <td data-label="物件数">{p.propertyCount}件</td>
-              <td className="live-chevron"><ChevronRight size={18}/></td>
-            </tr>
-          ))}</tbody>
-        </table>
+        {data && <DataTable columns={partyColumns} prefs={prefs} rows={data.items} sort={sort} onSort={setSort} onOpen={p => openParty(p.id)}/>}
         {data && !data.items.length && <div className="empty"><Search size={28}/><h3>一致する取引先がありません</h3><p>略称や「㈱」を付けない名前でも探せます。</p></div>}
       </div>
-      {data && <div className="table-footer">{data.items.length} / {data.total}件を表示 {data.items.length < data.total && <button onClick={() => setLimit(limit + 50)}>さらに表示</button>}</div>}
+      {data && data.total > 0 && <div className="table-footer">
+        <span>{(page - 1) * prefs.pageSize + 1}–{(page - 1) * prefs.pageSize + data.items.length} / {data.total}件</span>
+        <Pager page={page} pageSize={prefs.pageSize} total={data.total} onPage={p => { setPage(p); window.scrollTo({top: 0}); }}/>
+      </div>}
     </section>
 
     <Dialog open={openId !== null} onClose={() => setOpenId(null)}>

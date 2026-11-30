@@ -1,0 +1,151 @@
+// A list table in the style of the AWS console: sortable headers, numbered
+// pages, and a ⚙ settings panel (page size, which columns show, their order).
+// Sorting and paging are done by the API (?sort=, ?limit=, ?offset=) so they
+// cover every row, not only the page on screen. Settings are kept per browser.
+import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {ArrowUp, ArrowDown, ArrowUpDown, ChevronLeft, ChevronRight, Settings, GripVertical} from 'lucide-react';
+
+export type Column<T> = {
+  id: string;
+  label: string;
+  sortKey?: string; // API sort key; no key = not sortable
+  render: (row: T) => ReactNode;
+  className?: string;
+  required?: boolean; // cannot be hidden (the column that opens the row)
+  hidden?: boolean; // hidden until turned on in settings
+};
+
+export type TablePrefs = {order: string[]; hidden: string[]; pageSize: number};
+
+export const PAGE_SIZES = [10, 20, 50, 100];
+
+function defaults<T>(columns: Column<T>[]): TablePrefs {
+  return {order: columns.map(c => c.id), hidden: columns.filter(c => c.hidden).map(c => c.id), pageSize: 50};
+}
+
+// Saved settings survive new columns being added or old ones removed.
+function fit<T>(p: TablePrefs, columns: Column<T>[]): TablePrefs {
+  const ids = columns.map(c => c.id);
+  const order = [...p.order.filter(id => ids.includes(id)), ...ids.filter(id => !p.order.includes(id))];
+  const hidden = p.hidden.filter(id => ids.includes(id) && !columns.find(c => c.id === id)?.required);
+  return {order, hidden, pageSize: PAGE_SIZES.includes(p.pageSize) ? p.pageSize : 50};
+}
+
+export function useTablePrefs<T>(storageKey: string, columns: Column<T>[]) {
+  const [prefs, setPrefs] = useState<TablePrefs>(() => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) return fit(JSON.parse(raw) as TablePrefs, columns);
+    } catch { /* fall back to the defaults */ }
+    return defaults(columns);
+  });
+  useEffect(() => {
+    try { localStorage.setItem(storageKey, JSON.stringify(prefs)); } catch { /* settings just won't persist */ }
+  }, [storageKey, prefs]);
+  return [prefs, setPrefs] as const;
+}
+
+// Clicking a header: ascending, descending, then back to the default order.
+function nextSort(cur: string, key: string) {
+  return cur === key ? '-' + key : cur === '-' + key ? '' : key;
+}
+
+function SortHeader<T>({col, sort, onSort}: {col: Column<T>; sort: string; onSort: (s: string) => void}) {
+  if (!col.sortKey) return <th>{col.label}</th>;
+  const k = col.sortKey;
+  const dir = sort === k ? 'ascending' : sort === '-' + k ? 'descending' : undefined;
+  const Icon = dir === 'ascending' ? ArrowUp : dir === 'descending' ? ArrowDown : ArrowUpDown;
+  return <th aria-sort={dir}>
+    <button type="button" className={'sort-button' + (dir ? ' sorted' : '')} onClick={() => onSort(nextSort(sort, k))}
+      title={`${col.label}で並べ替え`}>{col.label}<Icon size={12} aria-hidden/></button>
+  </th>;
+}
+
+// 1 2 3 … 17 with the current page and its neighbours.
+function pageList(page: number, pages: number): (number | '…')[] {
+  if (pages <= 7) return Array.from({length: pages}, (_, i) => i + 1);
+  const set = new Set([1, pages, page - 1, page, page + 1].filter(n => n >= 1 && n <= pages));
+  const sorted = [...set].sort((a, b) => a - b);
+  const out: (number | '…')[] = [];
+  sorted.forEach((n, i) => { if (i && n - sorted[i - 1] > 1) out.push('…'); out.push(n); });
+  return out;
+}
+
+export function Pager({page, pageSize, total, onPage}: {page: number; pageSize: number; total: number; onPage: (p: number) => void}) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  return <nav className="pager" aria-label="ページ">
+    <button type="button" aria-label="前のページ" disabled={page <= 1} onClick={() => onPage(page - 1)}><ChevronLeft size={16}/></button>
+    {pageList(page, pages).map((n, i) => n === '…'
+      ? <span key={'gap' + i} className="pager-gap">…</span>
+      : <button type="button" key={n} className={n === page ? 'current' : ''} aria-current={n === page ? 'page' : undefined} onClick={() => onPage(n)}>{n}</button>)}
+    <button type="button" aria-label="次のページ" disabled={page >= pages} onClick={() => onPage(page + 1)}><ChevronRight size={16}/></button>
+  </nav>;
+}
+
+function PrefsDialog<T>({columns, prefs, onSave, onClose}: {columns: Column<T>[]; prefs: TablePrefs; onSave: (p: TablePrefs) => void; onClose: () => void}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [draft, setDraft] = useState(prefs);
+  const [dragId, setDragId] = useState<string | null>(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  const byId = (id: string) => columns.find(c => c.id === id)!;
+  const move = (id: string, to: number) => setDraft(d => {
+    const order = d.order.filter(x => x !== id);
+    order.splice(Math.max(0, Math.min(to, order.length)), 0, id);
+    return {...d, order};
+  });
+  const toggle = (id: string) => setDraft(d => ({...d, hidden: d.hidden.includes(id) ? d.hidden.filter(x => x !== id) : [...d.hidden, id]}));
+  return <dialog ref={ref} className="prefs-dialog" onCancel={onClose} aria-labelledby="prefs-title">
+    <div className="dialog-header"><h2 id="prefs-title">表示設定</h2></div>
+    <div className="prefs-body">
+      <fieldset>
+        <legend>1ページの件数</legend>
+        {PAGE_SIZES.map(n => <label key={n} className="prefs-radio">
+          <input type="radio" name="page-size" checked={draft.pageSize === n} onChange={() => setDraft(d => ({...d, pageSize: n}))}/>{n}件</label>)}
+      </fieldset>
+      <fieldset>
+        <legend>列の表示と順番</legend>
+        <p className="muted">チェックで表示／非表示、ドラッグか矢印で並べ替えます。</p>
+        <ol className="prefs-columns">{draft.order.map((id, i) => {
+          const c = byId(id);
+          return <li key={id} draggable onDragStart={() => setDragId(id)} onDragEnd={() => setDragId(null)}
+            onDragOver={e => { e.preventDefault(); if (dragId && dragId !== id) move(dragId, i); }}
+            className={dragId === id ? 'dragging' : ''}>
+            <GripVertical size={16} className="grip" aria-hidden/>
+            <label><input type="checkbox" checked={!draft.hidden.includes(id)} disabled={c.required} onChange={() => toggle(id)}/>{c.label}{c.required && <small>（常に表示）</small>}</label>
+            <button type="button" aria-label={`${c.label}を上へ`} disabled={i === 0} onClick={() => move(id, i - 1)}><ArrowUp size={14}/></button>
+            <button type="button" aria-label={`${c.label}を下へ`} disabled={i === draft.order.length - 1} onClick={() => move(id, i + 1)}><ArrowDown size={14}/></button>
+          </li>;
+        })}</ol>
+      </fieldset>
+    </div>
+    <div className="dialog-footer">
+      <button type="button" onClick={() => setDraft(defaults(columns))}>初期設定に戻す</button>
+      <span/>
+      <button type="button" onClick={onClose}>キャンセル</button>
+      <button type="button" className="primary" onClick={() => { onSave(draft); onClose(); }}>確定</button>
+    </div>
+  </dialog>;
+}
+
+export function PrefsButton<T>({columns, prefs, onChange}: {columns: Column<T>[]; prefs: TablePrefs; onChange: (p: TablePrefs) => void}) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <button type="button" className="icon-button prefs-button" aria-label="表示設定" title="表示設定（件数・列）" onClick={() => setOpen(true)}><Settings size={18}/></button>
+    {open && <PrefsDialog columns={columns} prefs={prefs} onSave={onChange} onClose={() => setOpen(false)}/>}
+  </>;
+}
+
+export function DataTable<T extends {id: string}>({columns, prefs, rows, sort, onSort, onOpen}: {
+  columns: Column<T>[]; prefs: TablePrefs; rows: T[]; sort: string; onSort: (s: string) => void; onOpen: (row: T) => void;
+}) {
+  const shown = prefs.order.map(id => columns.find(c => c.id === id)!).filter(c => c && !prefs.hidden.includes(c.id));
+  return <table className="live-table">
+    <thead><tr>{shown.map(c => <SortHeader key={c.id} col={c} sort={sort} onSort={onSort}/>)}<th/></tr></thead>
+    <tbody>{rows.map(r => (
+      <tr key={r.id} onClick={() => onOpen(r)}>
+        {shown.map(c => <td key={c.id} data-label={c.label} data-col={c.id} className={c.className}>{c.render(r)}</td>)}
+        <td className="live-chevron"><ChevronRight size={18}/></td>
+      </tr>
+    ))}</tbody>
+  </table>;
+}
