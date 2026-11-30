@@ -98,8 +98,7 @@ export type PropertyRow = {
   ownerId: string | null; ownerName: string;
   status: string; aliases: string[]; updatedAt: string; rowVersion: number;
 };
-export type SourceRow = {fileName: string; importedAt: string; rowNo: number; matchStatus: string; note: string; cells: string[]};
-export type PropertyDetail = PropertyRow & {history: HistoryEntry[]; sources?: SourceRow[]};
+export type PropertyDetail = PropertyRow & {history: HistoryEntry[]};
 
 export type PartyRow = {
   id: string; name: string; isCustomer: boolean; isVendor: boolean; billingNote: string;

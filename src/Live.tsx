@@ -4,7 +4,7 @@ import {useEffect, useRef, useState} from 'react';
 import {Search, Download, Plus, ChevronRight, X, CheckCircle2, Building2, RefreshCw} from 'lucide-react';
 import {
   api, downloadCsv, query, ApiError,
-  type Session, type Lookups, type Page, type PropertyRow, type PropertyDetail, type SourceRow, type PartyRow, type PartyDetail, type HistoryEntry,
+  type Session, type Lookups, type Page, type PropertyRow, type PropertyDetail, type PartyRow, type PartyDetail, type HistoryEntry,
 } from './api';
 
 export const statusLabels: Record<string, string> = {active: '稼働中', needs_review: '要確認', ended: '終了'};
@@ -39,20 +39,6 @@ function useDebounced<T>(value: T, ms = 300) {
     return () => clearTimeout(t);
   }, [value, ms]);
   return v;
-}
-
-// The billing-list rows a property came from (issue #3: keep the source).
-// Columns: A 担当マーク, D 取引先, E 物件名, F 業務項目.
-function Sources({items}: {items: SourceRow[]}) {
-  if (!items.length) return <p className="muted">取込元の行はありません（画面で登録した物件です）。</p>;
-  return <div><p className="muted">{items[0].fileName} から取り込んだ行です。当社担当はここから自動では設定していません。</p>
-    {items.map(r => (
-      <div className="history" key={r.rowNo}>
-        <strong>{r.rowNo}行目 · {r.cells[5] || '業務項目なし'}</strong>
-        <small>A列：{r.cells[0] || '空'} · 取引先：{r.cells[3] || '空'}</small>
-        {r.note && <p>{r.note}</p>}
-      </div>
-    ))}</div>;
 }
 
 function History({items, lookups}: {items: HistoryEntry[]; lookups: Lookups | null}) {
@@ -224,7 +210,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
         <div><small>{detail ? `${detail.propertyCode} / 物件` : '物件'}</small><h2>{editing ? (detail ? '編集' : '新しい物件を登録') : detail?.name ?? '読み込み中…'}</h2></div>
         <button className="icon-button" aria-label="閉じる" onClick={() => setOpenId(null)}><X/></button>
       </div>
-      {detail && !editing && <div className="tabs">{['基本情報', '取込元', '更新履歴'].map(t =>
+      {detail && !editing && <div className="tabs">{['基本情報', '更新履歴'].map(t =>
         <button className={tab === t ? 'selected' : ''} key={t} onClick={() => setTab(t)}>{t}</button>)}</div>}
       <form onSubmit={save}>
         <div className="dialog-body">
@@ -254,7 +240,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
               ['最終更新', fmtDate(detail.updatedAt)]].map(([k, v]) =>
               <label key={k} className={k === '物件名' || k === '別名' ? 'wide' : ''}><span>{k}</span><div className="field-value">{v || '未登録'}</div></label>)}
             <label><span>状態</span><div className="field-value"><StatusBadge value={detail.status}/></div></label>
-          </div> : tab === '取込元' ? <Sources items={detail.sources ?? []}/> : <History items={detail.history} lookups={lookups}/>}
+          </div> : <History items={detail.history} lookups={lookups}/>}
         </div>
         <div className="dialog-footer">
           <span><CheckCircle2 size={15}/>{session.personName ? `${session.personName} として保存します` : '名前なしで保存します'}</span>
