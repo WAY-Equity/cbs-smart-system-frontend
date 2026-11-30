@@ -103,6 +103,32 @@ function toForm(p: PropertyRow | null, defaultDept: string): PropertyForm {
 }
 
 
+// 作業手順書 (CBS's 日常清掃作業手順書). No data yet: this shows the sheet's
+// fields so CBS can see where each item will go. Fields we already hold
+// (物件名, 取引先, 当社担当) are filled from 基本情報; the rest are empty
+// until the schema for procedures is agreed.
+function WorkProcedure({p}: {p: PropertyRow}) {
+  const blank = <span className="muted">未登録</span>;
+  const head: [string, React.ReactNode][] = [
+    ['現場名', p.name], ['得意先名', p.customerName || blank], ['所在地', blank], ['連絡先', blank],
+    ['担当者（得意先）', blank], ['当社担当', p.ownerName || blank], ['出勤日', blank], ['作業員', blank],
+    ['A 勤務時間（月〜土）', blank], ['B 勤務時間（日）', blank], ['詰所', blank], ['作成日', blank],
+  ];
+  const rows = Array.from({length: 4});
+  return <div className="procedure">
+    <p className="procedure-note">この物件の作業手順書はまだ登録されていません。項目はCBSの「日常清掃作業手順書」に合わせています。</p>
+    <div className="field-grid">{head.map(([k, v]) =>
+      <label key={k}><span>{k}</span><div className="field-value">{v}</div></label>)}</div>
+    {(['A', 'B'] as const).map(g => <section key={g} className="procedure-steps">
+      <h3>{g} 作業内容{g === 'A' ? '（月〜土）' : '（日）'}</h3>
+      <div className="table-wrap"><table>
+        <thead><tr><th>時間</th><th>作業階</th><th>作業場所</th><th>作業内容</th></tr></thead>
+        <tbody>{rows.map((_, i) => <tr key={i}><td/><td/><td/><td/></tr>)}</tbody>
+      </table></div>
+    </section>)}
+  </div>;
+}
+
 const propertyColumns: Column<PropertyRow>[] = [
   {id: 'name', label: '物件名', sortKey: 'name', required: true, render: p => <>
     <button className="row-title" onClick={e => { e.stopPropagation(); (e.currentTarget.closest('tr') as HTMLElement | null)?.click(); }}>{p.name}</button>
@@ -218,7 +244,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
         <div><small>{detail ? `${detail.propertyCode} / 物件` : '物件'}</small><h2>{editing ? (detail ? '編集' : '新しい物件を登録') : detail?.name ?? '読み込み中…'}</h2></div>
         <button className="icon-button" aria-label="閉じる" onClick={() => setOpenId(null)}><X/></button>
       </div>
-      {detail && !editing && <div className="tabs">{['基本情報', '更新履歴'].map(t =>
+      {detail && !editing && <div className="tabs">{['基本情報', '作業手順書', '更新履歴'].map(t =>
         <button className={tab === t ? 'selected' : ''} key={t} onClick={() => setTab(t)}>{t}</button>)}</div>}
       <form onSubmit={save}>
         <div className="dialog-body">
@@ -248,14 +274,14 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
               ['最終更新', fmtDate(detail.updatedAt)]].map(([k, v]) =>
               <label key={k} className={k === '物件名' || k === '別名' ? 'wide' : ''}><span>{k}</span><div className="field-value">{v || '未登録'}</div></label>)}
             <label><span>状態</span><div className="field-value"><StatusBadge value={detail.status}/></div></label>
-          </div> : <History items={detail.history} lookups={lookups}/>}
+          </div> : tab === '作業手順書' ? <WorkProcedure p={detail}/> : <History items={detail.history} lookups={lookups}/>}
         </div>
         <div className="dialog-footer">
           <span><CheckCircle2 size={15}/>{session.personName ? `${session.personName} として保存します` : '名前なしで保存します'}</span>
           {editing ? <>
             <button type="button" onClick={() => { if (detail) { setForm(toForm(detail, '')); setEditing(false); setFormError(''); } else setOpenId(null); }}>キャンセル</button>
             <button className="primary" type="submit" disabled={saving}>{saving ? '保存しています…' : '保存する'}</button>
-          </> : detail && <button type="button" className="primary" onClick={() => { setTab('基本情報'); setEditing(true); }}>編集する</button>}
+          </> : detail && tab !== '作業手順書' && <button type="button" className="primary" onClick={() => { setTab('基本情報'); setEditing(true); }}>編集する</button>}
         </div>
       </form>
     </Dialog>
