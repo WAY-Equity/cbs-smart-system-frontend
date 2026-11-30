@@ -1,7 +1,7 @@
 // Screens backed by the real API: 物件 and 取引先 (login is Auth0, see session.ts).
 // Plain Japanese, large touch targets, one action per button.
 import {useEffect, useRef, useState} from 'react';
-import {Search, Download, Plus, ChevronRight, X, CheckCircle2, Building2, RefreshCw} from 'lucide-react';
+import {Search, Download, Plus, ChevronRight, X, CheckCircle2, Building2, RefreshCw, ArrowUp, ArrowDown, ArrowUpDown} from 'lucide-react';
 import {
   api, downloadCsv, query, ApiError,
   type Session, type Lookups, type Page, type PropertyRow, type PropertyDetail, type PartyRow, type PartyDetail, type HistoryEntry,
@@ -101,14 +101,34 @@ function toForm(p: PropertyRow | null, defaultDept: string): PropertyForm {
   };
 }
 
+// Column sorting is done by the API (?sort=key / ?sort=-key), because the
+// table loads 50 rows at a time. Clicking a header: ascending, descending,
+// then back to the default order.
+function nextSort(cur: string, key: string) {
+  return cur === key ? '-' + key : cur === '-' + key ? '' : key;
+}
+
+function SortButton({k, sort, onSort, children}: {k: string; sort: string; onSort: (s: string) => void; children: string}) {
+  const dir = sort === k ? 'ascending' : sort === '-' + k ? 'descending' : null;
+  const Icon = dir === 'ascending' ? ArrowUp : dir === 'descending' ? ArrowDown : ArrowUpDown;
+  return <button type="button" className={'sort-button' + (dir ? ' sorted' : '')} onClick={() => onSort(nextSort(sort, k))}
+    title={`${children}で並べ替え`}>{children}<Icon size={12} aria-hidden/></button>;
+}
+
+function SortTh({k, sort, onSort, children}: {k: string; sort: string; onSort: (s: string) => void; children: string}) {
+  const dir = sort === k ? 'ascending' : sort === '-' + k ? 'descending' : undefined;
+  return <th aria-sort={dir}><SortButton k={k} sort={sort} onSort={onSort}>{children}</SortButton></th>;
+}
+
 export function LiveProperties({session, lookups, branch, onAuthError, notify, initialQ = ''}: Common & {branch: string; initialQ?: string}) {
   const [q, setQ] = useState(initialQ);
   const [status, setStatus] = useState('');
+  const [sort, setSort] = useState('');
   const [limit, setLimit] = useState(50);
   const dq = useDebounced(q);
-  useEffect(() => setLimit(50), [dq, status, branch]);
+  useEffect(() => setLimit(50), [dq, status, branch, sort]);
   // A full 物件コード finds the property in any branch.
-  const params = {q: dq, status, branch: /^p-?\d{6}$/i.test(dq.trim()) ? '' : branch};
+  const params = {q: dq, status, sort, branch: /^p-?\d{6}$/i.test(dq.trim()) ? '' : branch};
   const {data, error, loading, reload} = useList<PropertyRow>(session, '/api/v1/properties' + query({...params, limit}), [session], onAuthError);
 
   const [openId, setOpenId] = useState<string | null>(null); // '' = new
@@ -187,7 +207,14 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
       {error && <p className="error" role="alert">{error} <button onClick={reload}><RefreshCw size={14}/>再読み込み</button></p>}
       <div className="table-wrap">
         <table className="live-table">
-          <thead><tr><th>物件 / 物件コード</th><th>取引先</th><th>部署</th><th>当社担当</th><th>状態</th><th/></tr></thead>
+          <thead><tr>
+            <th aria-sort={sort === 'name' || sort === 'code' ? 'ascending' : sort === '-name' || sort === '-code' ? 'descending' : undefined}>
+              <SortButton k="name" sort={sort} onSort={setSort}>物件</SortButton> / <SortButton k="code" sort={sort} onSort={setSort}>物件コード</SortButton></th>
+            <SortTh k="customer" sort={sort} onSort={setSort}>取引先</SortTh>
+            <SortTh k="department" sort={sort} onSort={setSort}>部署</SortTh>
+            <SortTh k="owner" sort={sort} onSort={setSort}>当社担当</SortTh>
+            <SortTh k="status" sort={sort} onSort={setSort}>状態</SortTh>
+            <th/></tr></thead>
           <tbody>{data?.items.map(p => (
             <tr key={p.id} onClick={() => openProperty(p.id)}>
               <td data-label="物件"><button className="row-title" onClick={e => { e.stopPropagation(); openProperty(p.id); }}>{p.name}</button>
@@ -267,10 +294,11 @@ function toPartyForm(p: PartyRow | null): PartyForm {
 export function LiveParties({session, lookups, onAuthError, notify, onOpenProperty}: Common & {onOpenProperty: (code: string) => void}) {
   const [q, setQ] = useState('');
   const [kind, setKind] = useState('');
+  const [sort, setSort] = useState('');
   const [limit, setLimit] = useState(50);
   const dq = useDebounced(q);
-  useEffect(() => setLimit(50), [dq, kind]);
-  const params = {q: dq, kind};
+  useEffect(() => setLimit(50), [dq, kind, sort]);
+  const params = {q: dq, kind, sort};
   const {data, error, loading, reload} = useList<PartyRow>(session, '/api/v1/parties' + query({...params, limit}), [session], onAuthError);
   const [openId, setOpenId] = useState<string | null>(null);
   const [detail, setDetail] = useState<PartyDetail | null>(null);
@@ -340,7 +368,12 @@ export function LiveParties({session, lookups, onAuthError, notify, onOpenProper
       {error && <p className="error" role="alert">{error} <button onClick={reload}><RefreshCw size={14}/>再読み込み</button></p>}
       <div className="table-wrap">
         <table className="live-table">
-          <thead><tr><th>会社名</th><th>種類</th><th>請求・入金メモ</th><th>物件数</th><th/></tr></thead>
+          <thead><tr>
+            <SortTh k="name" sort={sort} onSort={setSort}>会社名</SortTh>
+            <SortTh k="kind" sort={sort} onSort={setSort}>種類</SortTh>
+            <SortTh k="note" sort={sort} onSort={setSort}>請求・入金メモ</SortTh>
+            <SortTh k="count" sort={sort} onSort={setSort}>物件数</SortTh>
+            <th/></tr></thead>
           <tbody>{data?.items.map(p => (
             <tr key={p.id} onClick={() => openParty(p.id)}>
               <td data-label="会社名"><button className="row-title" onClick={e => { e.stopPropagation(); openParty(p.id); }}>{p.name}</button>

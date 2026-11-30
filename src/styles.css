@@ -24,7 +24,7 @@ main{padding-bottom:100px}@media(max-width:760px){.chat-widget{right:16px;bottom
 button.big{min-height:50px;font-size:16px}
 .list-card .search input{font-size:16px;min-height:44px}
 .live-table tbody tr{cursor:pointer}.live-table tbody tr:hover{background:#f3f9fa}.dark-theme .live-table tbody tr:hover{background:#30303a}
-.live-table td{font-size:14px}.live-table .row-title{font-size:15px}
+.live-table .sort-button{border:0;background:none;padding:0;gap:4px;font:inherit;color:inherit;border-radius:3px}.live-table .sort-button svg{opacity:.45}.live-table .sort-button:hover{color:var(--cbs-orange-ink);background:none}.live-table .sort-button.sorted{color:var(--cbs-orange-ink);font-weight:600}.live-table .sort-button.sorted svg{opacity:1}.dark-theme .live-table .sort-button{background:none}.dark-theme .live-table .sort-button.sorted{color:#ffb452}.live-table td{font-size:14px}.live-table .row-title{font-size:15px}
 .live-check{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;font-size:14px}.live-check input,dialog .field-grid .live-check input{width:22px;height:22px;min-height:0;flex:none;margin:0}
 dialog .field-grid input,dialog .field-grid select,dialog .field-grid textarea{font-size:16px;min-height:44px;width:100%}
 dialog .related{align-items:center;gap:12px}dialog .related>span:nth-of-type(1){flex:1;display:grid;gap:3px}
