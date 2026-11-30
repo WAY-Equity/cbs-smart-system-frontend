@@ -225,7 +225,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
             </select></label>
             <label><span>部署</span><select value={form.departmentId} onChange={set('departmentId')}>
               <option value="">未設定</option>
-              {(lookups?.departments ?? []).map(d => <option key={d.id} value={d.id}>{[d.group, d.name].filter(Boolean).join(' ')}</option>)}
+              {(lookups?.departments ?? []).filter(d => d.group === branch || d.id === form.departmentId).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
             </select></label>
             <label><span>当社担当</span><select value={form.ownerId} onChange={set('ownerId')}>
               <option value="">未設定</option>
@@ -236,7 +236,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
             </select></label>
           </div> : !detail ? <p className="muted">読み込み中…</p> : tab === '基本情報' ? <div className="field-grid">
             {[['物件名', detail.name], ['物件コード', detail.propertyCode], ['別名', detail.aliases.join('、')], ['取引先（請求先）', detail.customerName],
-              ['拠点・部署', [detail.branchName, detail.departmentName].filter(Boolean).join(' ')], ['当社担当', detail.ownerName],
+              ['部署', detail.departmentName], ['当社担当', detail.ownerName],
               ['最終更新', fmtDate(detail.updatedAt)]].map(([k, v]) =>
               <label key={k} className={k === '物件名' || k === '別名' ? 'wide' : ''}><span>{k}</span><div className="field-value">{v || '未登録'}</div></label>)}
             <label><span>状態</span><div className="field-value"><StatusBadge value={detail.status}/></div></label>
