@@ -15,12 +15,24 @@ export type Column<T> = {
   hidden?: boolean; // hidden until turned on in settings
 };
 
-export type TablePrefs = {order: string[]; hidden: string[]; pageSize: number};
+export type TextSize = 'small' | 'medium' | 'large';
+export type TablePrefs = {order: string[]; hidden: string[]; pageSize: number; textSize: TextSize};
+
+export const TEXT_SIZES: [TextSize, string][] = [['small', '小'], ['medium', '標準'], ['large', '大']];
+// The text size is one choice for every table, not per table.
+const TEXT_SIZE_KEY = 'cbs-table-text-size';
+function savedTextSize(): TextSize {
+  try {
+    const v = localStorage.getItem(TEXT_SIZE_KEY);
+    if (v === 'small' || v === 'medium' || v === 'large') return v;
+  } catch { /* default */ }
+  return 'medium';
+}
 
 export const PAGE_SIZES = [10, 20, 50, 100];
 
 function defaults<T>(columns: Column<T>[]): TablePrefs {
-  return {order: columns.map(c => c.id), hidden: columns.filter(c => c.hidden).map(c => c.id), pageSize: 50};
+  return {order: columns.map(c => c.id), hidden: columns.filter(c => c.hidden).map(c => c.id), pageSize: 50, textSize: 'medium'};
 }
 
 // Saved settings survive new columns being added or old ones removed.
@@ -28,7 +40,7 @@ function fit<T>(p: TablePrefs, columns: Column<T>[]): TablePrefs {
   const ids = columns.map(c => c.id);
   const order = [...p.order.filter(id => ids.includes(id)), ...ids.filter(id => !p.order.includes(id))];
   const hidden = p.hidden.filter(id => ids.includes(id) && !columns.find(c => c.id === id)?.required);
-  return {order, hidden, pageSize: PAGE_SIZES.includes(p.pageSize) ? p.pageSize : 50};
+  return {order, hidden, pageSize: PAGE_SIZES.includes(p.pageSize) ? p.pageSize : 50, textSize: savedTextSize()};
 }
 
 export function useTablePrefs<T>(storageKey: string, columns: Column<T>[]) {
@@ -37,10 +49,13 @@ export function useTablePrefs<T>(storageKey: string, columns: Column<T>[]) {
       const raw = localStorage.getItem(storageKey);
       if (raw) return fit(JSON.parse(raw) as TablePrefs, columns);
     } catch { /* fall back to the defaults */ }
-    return defaults(columns);
+    return {...defaults(columns), textSize: savedTextSize()};
   });
   useEffect(() => {
-    try { localStorage.setItem(storageKey, JSON.stringify(prefs)); } catch { /* settings just won't persist */ }
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(prefs));
+      localStorage.setItem(TEXT_SIZE_KEY, prefs.textSize);
+    } catch { /* settings just won't persist */ }
   }, [storageKey, prefs]);
   return [prefs, setPrefs] as const;
 }
@@ -98,6 +113,11 @@ function PrefsDialog<T>({columns, prefs, onSave, onClose}: {columns: Column<T>[]
     <div className="dialog-header"><h2 id="prefs-title">表示設定</h2></div>
     <div className="prefs-body">
       <fieldset>
+        <legend>文字サイズ</legend>
+        {TEXT_SIZES.map(([v, label]) => <label key={v} className="prefs-radio">
+          <input type="radio" name="text-size" checked={draft.textSize === v} onChange={() => setDraft(d => ({...d, textSize: v}))}/>{label}</label>)}
+      </fieldset>
+      <fieldset>
         <legend>1ページの件数</legend>
         {PAGE_SIZES.map(n => <label key={n} className="prefs-radio">
           <input type="radio" name="page-size" checked={draft.pageSize === n} onChange={() => setDraft(d => ({...d, pageSize: n}))}/>{n}件</label>)}
@@ -139,7 +159,7 @@ export function DataTable<T extends {id: string}>({columns, prefs, rows, sort, o
   columns: Column<T>[]; prefs: TablePrefs; rows: T[]; sort: string; onSort: (s: string) => void; onOpen: (row: T) => void;
 }) {
   const shown = prefs.order.map(id => columns.find(c => c.id === id)!).filter(c => c && !prefs.hidden.includes(c.id));
-  return <table className="live-table">
+  return <table className={'live-table text-' + prefs.textSize}>
     <thead><tr>{shown.map(c => <SortHeader key={c.id} col={c} sort={sort} onSort={onSort}/>)}<th/></tr></thead>
     <tbody>{rows.map(r => (
       <tr key={r.id} onClick={() => onOpen(r)}>
