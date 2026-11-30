@@ -1,10 +1,10 @@
-// Screens backed by the real API: sign-in, 物件 and 取引先.
+// Screens backed by the real API: 物件 and 取引先 (login is Auth0, see session.ts).
 // Plain Japanese, large touch targets, one action per button.
 import {useEffect, useRef, useState} from 'react';
 import {Search, Download, Plus, ChevronRight, X, CheckCircle2, Building2, RefreshCw} from 'lucide-react';
 import {
-  api, basicAuth, downloadCsv, query, saveSession, ApiError,
-  type Session, type Lookups, type Page, type PropertyRow, type PropertyDetail, type PartyRow, type PartyDetail, type HistoryEntry,
+  api, downloadCsv, query, ApiError,
+  type Session, type Lookups, type Page, type PropertyRow, type PropertyDetail, type SourceRow, type PartyRow, type PartyDetail, type HistoryEntry,
 } from './api';
 
 export const statusLabels: Record<string, string> = {active: '稼働中', needs_review: '要確認', ended: '終了'};
@@ -41,6 +41,20 @@ function useDebounced<T>(value: T, ms = 300) {
   return v;
 }
 
+// The billing-list rows a property came from (issue #3: keep the source).
+// Columns: A 担当マーク, D 取引先, E 物件名, F 業務項目.
+function Sources({items}: {items: SourceRow[]}) {
+  if (!items.length) return <p className="muted">取込元の行はありません（画面で登録した物件です）。</p>;
+  return <div><p className="muted">{items[0].fileName} から取り込んだ行です。当社担当はここから自動では設定していません。</p>
+    {items.map(r => (
+      <div className="history" key={r.rowNo}>
+        <strong>{r.rowNo}行目 · {r.cells[5] || '業務項目なし'}</strong>
+        <small>A列：{r.cells[0] || '空'} · 取引先：{r.cells[3] || '空'}</small>
+        {r.note && <p>{r.note}</p>}
+      </div>
+    ))}</div>;
+}
+
 function History({items, lookups}: {items: HistoryEntry[]; lookups: Lookups | null}) {
   if (!items.length) return <p className="muted">更新履歴はまだありません。</p>;
   const lists: Record<string, Lookups['people'] | undefined> = {departmentId: lookups?.departments, ownerId: lookups?.people, customerId: lookups?.customers};
@@ -54,60 +68,6 @@ function History({items, lookups}: {items: HistoryEntry[]; lookups: Lookups | nu
       ))}
     </div>
   ))}</div>;
-}
-
-// --- sign-in -------------------------------------------------------------------
-
-export function SignIn({onDone}: {onDone: (s: Session) => void}) {
-  const [user, setUser] = useState('');
-  const [password, setPassword] = useState('');
-  const [people, setPeople] = useState<Lookups['people'] | null>(null);
-  const [person, setPerson] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function check(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      const l = await api<Lookups>({auth: basicAuth(user.trim(), password), personId: '', personName: ''}, 'GET', '/api/v1/lookups');
-      setPeople(l.people);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : '確認できませんでした。');
-    } finally {
-      setBusy(false);
-    }
-  }
-  function finish(e: React.FormEvent) {
-    e.preventDefault();
-    const p = person === 'none' ? {id: '', name: ''} : people?.find(x => x.id === person);
-    if (!p) {
-      setError('お名前を選んでください。');
-      return;
-    }
-    const s = {auth: basicAuth(user.trim(), password), personId: p.id, personName: p.name};
-    saveSession(s);
-    onDone(s);
-  }
-  return <section className="card live-signin">
-    <h2>CBSスマートシステムに入る</h2>
-    {!people ? <form onSubmit={check}>
-      <p>社内で共有されたユーザー名とパスワードを入力してください。</p>
-      <label><span>ユーザー名</span><input autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" value={user} onChange={e => setUser(e.target.value)} required/></label>
-      <label><span>パスワード</span><input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required/></label>
-      {error && <p className="error" role="alert">{error}</p>}
-      <button className="primary big" disabled={busy}>{busy ? '確認しています…' : '次へ'}</button>
-    </form> : <form onSubmit={finish}>
-      <p>あなたのお名前を選んでください。更新履歴に記録されます。</p>
-      <label><span>お名前</span><select autoFocus value={person} onChange={e => setPerson(e.target.value)} required>
-        <option value="" disabled>選んでください</option>
-        {people.map(p => <option key={p.id} value={p.id}>{p.name}{p.group ? `（${p.group}）` : ''}</option>)}
-        <option value="none">一覧にない（名前なしで使う）</option>
-      </select></label>
-      {error && <p className="error" role="alert">{error}</p>}
-      <button className="primary big">はじめる</button>
-    </form>}
-  </section>;
 }
 
 // --- shared dialog shell ---------------------------------------------------------
@@ -264,7 +224,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
         <div><small>{detail ? `${detail.propertyCode} / 物件` : '物件'}</small><h2>{editing ? (detail ? '編集' : '新しい物件を登録') : detail?.name ?? '読み込み中…'}</h2></div>
         <button className="icon-button" aria-label="閉じる" onClick={() => setOpenId(null)}><X/></button>
       </div>
-      {detail && !editing && <div className="tabs">{['基本情報', '更新履歴'].map(t =>
+      {detail && !editing && <div className="tabs">{['基本情報', '取込元', '更新履歴'].map(t =>
         <button className={tab === t ? 'selected' : ''} key={t} onClick={() => setTab(t)}>{t}</button>)}</div>}
       <form onSubmit={save}>
         <div className="dialog-body">
@@ -294,10 +254,10 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
               ['最終更新', fmtDate(detail.updatedAt)]].map(([k, v]) =>
               <label key={k} className={k === '物件名' || k === '別名' ? 'wide' : ''}><span>{k}</span><div className="field-value">{v || '未登録'}</div></label>)}
             <label><span>状態</span><div className="field-value"><StatusBadge value={detail.status}/></div></label>
-          </div> : <History items={detail.history} lookups={lookups}/>}
+          </div> : tab === '取込元' ? <Sources items={detail.sources ?? []}/> : <History items={detail.history} lookups={lookups}/>}
         </div>
         <div className="dialog-footer">
-          <span><CheckCircle2 size={15}/>{session.personName ? `${session.personName}さんとして保存します` : '名前なしで保存します'}</span>
+          <span><CheckCircle2 size={15}/>{session.personName ? `${session.personName} として保存します` : '名前なしで保存します'}</span>
           {editing ? <>
             <button type="button" onClick={() => { if (detail) { setForm(toForm(detail, '')); setEditing(false); setFormError(''); } else setOpenId(null); }}>キャンセル</button>
             <button className="primary" type="submit" disabled={saving}>{saving ? '保存しています…' : '保存する'}</button>
@@ -439,7 +399,7 @@ export function LiveParties({session, lookups, onAuthError, notify, onOpenProper
           </div> : <History items={detail.history} lookups={lookups}/>}
         </div>
         <div className="dialog-footer">
-          <span><CheckCircle2 size={15}/>{session.personName ? `${session.personName}さんとして保存します` : '名前なしで保存します'}</span>
+          <span><CheckCircle2 size={15}/>{session.personName ? `${session.personName} として保存します` : '名前なしで保存します'}</span>
           {editing ? <>
             <button type="button" onClick={() => { if (detail) { setForm(toPartyForm(detail)); setEditing(false); setFormError(''); } else setOpenId(null); }}>キャンセル</button>
             <button className="primary" type="submit" disabled={saving}>{saving ? '保存しています…' : '保存する'}</button>

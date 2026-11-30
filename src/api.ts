@@ -5,37 +5,9 @@
 export const API_URL: string = (import.meta as any).env?.VITE_API_URL?.replace(/\/$/, '') ?? '';
 export const apiEnabled = API_URL !== '';
 
-const SESSION_KEY = 'cbs-api-session-v2';
-
-// auth is the whole Authorization header value (HTTP basic auth for now; a
-// token from real login, likely Auth0, later).
-export type Session = {auth: string; personId: string; personName: string};
-
-/** `Basic base64(user:password)`, UTF-8 safe (btoa alone fails on non-Latin text). */
-export function basicAuth(user: string, password: string): string {
-  const bytes = new TextEncoder().encode(`${user}:${password}`);
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return `Basic ${btoa(bin)}`;
-}
-
-export function loadSession(): Session | null {
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as Session) : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveSession(s: Session | null) {
-  try {
-    if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
-    else localStorage.removeItem(SESSION_KEY);
-  } catch {
-    /* private mode: the session simply is not remembered */
-  }
-}
+// auth is the whole Authorization header value: `Bearer <Auth0 ID token>`
+// (session.ts). personName is the login's email, shown on save buttons.
+export type Session = {auth: string; personName: string};
 
 export class ApiError extends Error {
   status: number;
@@ -50,7 +22,6 @@ export class ApiError extends Error {
 function headers(s: Session | null, json = false): HeadersInit {
   const h: Record<string, string> = {};
   if (s?.auth) h.Authorization = s.auth;
-  if (s?.personId) h['X-Person-Id'] = s.personId;
   if (json) h['Content-Type'] = 'application/json';
   return h;
 }
@@ -127,7 +98,8 @@ export type PropertyRow = {
   ownerId: string | null; ownerName: string;
   status: string; aliases: string[]; updatedAt: string; rowVersion: number;
 };
-export type PropertyDetail = PropertyRow & {history: HistoryEntry[]};
+export type SourceRow = {fileName: string; importedAt: string; rowNo: number; matchStatus: string; note: string; cells: string[]};
+export type PropertyDetail = PropertyRow & {history: HistoryEntry[]; sources?: SourceRow[]};
 
 export type PartyRow = {
   id: string; name: string; isCustomer: boolean; isVendor: boolean; billingNote: string;
