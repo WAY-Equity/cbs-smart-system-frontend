@@ -88,19 +88,22 @@ function pageList(page: number, pages: number): (number | '…')[] {
 
 export function Pager({page, pageSize, total, onPage}: {page: number; pageSize: number; total: number; onPage: (p: number) => void}) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
+  const [jumpError, setJumpError] = useState('');
   return <nav className="pager" aria-label="ページ">
     <button type="button" aria-label="前のページ" disabled={page <= 1} onClick={() => onPage(page - 1)}><ChevronLeft size={16}/></button>
     {pageList(page, pages).map((n, i) => n === '…'
       ? <span key={'gap' + i} className="pager-gap">…</span>
       : <button type="button" key={n} className={n === page ? 'current' : ''} aria-current={n === page ? 'page' : undefined} onClick={() => onPage(n)}>{n}</button>)}
     <button type="button" aria-label="次のページ" disabled={page >= pages} onClick={() => onPage(page + 1)}><ChevronRight size={16}/></button>
-    {pages > 7 && <form className="pager-jump" onSubmit={e => {
+    {pages > 7 && <form className="pager-jump" noValidate onSubmit={e => {
       e.preventDefault();
       const input = e.currentTarget.elements.namedItem('page') as HTMLInputElement;
-      const n = Math.trunc(Number(input.value));
-      if (n >= 1) onPage(Math.min(n, pages));
-      input.value = '';
-    }}><input name="page" type="number" min={1} max={pages} inputMode="numeric" aria-label="ページ番号" placeholder={`/${pages}`}/><button type="submit">移動</button></form>}
+      const n = Number(input.value.normalize('NFKC'));
+      if (!Number.isInteger(n) || n < 1 || n > pages) { setJumpError(`1〜${pages}のページ番号を入力してください`); return; }
+      setJumpError(''); onPage(n); input.value = '';
+    }}><input name="page" inputMode="numeric" aria-label="ページ番号" aria-invalid={jumpError ? true : undefined} placeholder={`/${pages}`}
+      onChange={() => setJumpError('')}/><button type="submit">移動</button>
+      {jumpError && <span className="pager-error" role="alert">{jumpError}</span>}</form>}
   </nav>;
 }
 

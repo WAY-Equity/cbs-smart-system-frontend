@@ -254,7 +254,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
       </div>
       {detail && !editing && <div className="tabs">{['基本情報', '契約・請求', '支払・業者', '見積・発注', '作業手順書', '更新履歴'].map(t =>
         <button className={tab === t ? 'selected' : ''} key={t} onClick={() => setTab(t)}>{t}</button>)}</div>}
-      <form onSubmit={save}>
+      <form noValidate onSubmit={save}>
         <div className="dialog-body">
           {formError && <p className="error" role="alert">{formError} {conflict && detail &&
             <button type="button" onClick={() => openProperty(detail.id)}><RefreshCw size={14}/>最新の内容を読み込む</button>}</p>}
@@ -354,6 +354,7 @@ export function LiveParties({session, lookups, onAuthError, notify, onOpenProper
   }
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    if (!form.name.trim()) { setFormError('会社名を入力してください。'); return; }
     setSaving(true); setFormError(''); setConflict(false);
     const {aliasesText, ...rest} = form;
     const body = {...rest, aliases: aliasesText.split('\n').map(s => s.trim()).filter(Boolean), ...(detail ? {rowVersion: detail.rowVersion} : {})};
@@ -415,7 +416,7 @@ export function LiveParties({session, lookups, onAuthError, notify, onOpenProper
       </div>
       {detail && !editing && <div className="tabs">{['基本情報', '物件', '更新履歴'].map(t =>
         <button className={tab === t ? 'selected' : ''} key={t} onClick={() => setTab(t)}>{t}</button>)}</div>}
-      <form onSubmit={save}>
+      <form noValidate onSubmit={save}>
         <div className="dialog-body">
           {formError && <p className="error" role="alert">{formError} {conflict && detail &&
             <button type="button" onClick={() => openParty(detail.id)}><RefreshCw size={14}/>最新の内容を読み込む</button>}</p>}
