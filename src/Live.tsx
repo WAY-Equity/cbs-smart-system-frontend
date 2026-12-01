@@ -13,7 +13,7 @@ export const statusLabels: Record<string, string> = {active: '稼働中', needs_
 
 const fieldLabels: Record<string, string> = {
   propertyCode: '物件コード', name: '名称', customerId: '取引先', departmentId: '部署', ownerId: '当社担当',
-  status: '状態', aliases: '別名', isCustomer: '顧客', isVendor: '業者', billingNote: '請求・入金メモ',
+  status: '状態', aliases: '別名', ledgerNotes: '特記事項', isCustomer: '顧客', isVendor: '業者', billingNote: '請求・入金メモ',
 };
 const actionLabels: Record<string, string> = {create: '登録', update: '更新'};
 
@@ -94,12 +94,19 @@ function useList<T>(session: Session, path: string, deps: unknown[], onAuthError
 
 // --- 物件 -------------------------------------------------------------------------
 
-type PropertyForm = {name: string; aliasesText: string; customerId: string; departmentId: string; ownerId: string; status: string};
+type PropertyForm = {name: string; aliasesText: string; customerId: string; departmentId: string; ownerId: string; status: string; notes: string};
 
-function toForm(p: PropertyRow | null, defaultDept: string): PropertyForm {
+// The 特記事項 belong to the 物件台帳, which several properties can share.
+function notesLabel(p: PropertyDetail) {
+  const others = (p.ledger?.properties ?? []).filter(x => x.id !== p.id).map(x => x.propertyCode);
+  return others.length ? `特記事項（${others.join('、')} と共通）` : '特記事項';
+}
+
+function toForm(p: PropertyDetail | null, defaultDept: string): PropertyForm {
   return {
     name: p?.name ?? '', aliasesText: (p?.aliases ?? []).join('\n'), customerId: p?.customerId ?? '',
     departmentId: p?.departmentId ?? defaultDept, ownerId: p?.ownerId ?? '', status: p?.status ?? 'active',
+    notes: p?.ledger?.notes ?? '',
   };
 }
 
@@ -186,7 +193,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
     const body = {
       name: form.name, customerId: form.customerId, departmentId: form.departmentId, ownerId: form.ownerId, status: form.status,
       aliases: form.aliasesText.split('\n').map(s => s.trim()).filter(Boolean),
-      ...(detail ? {rowVersion: detail.rowVersion} : {}),
+      ...(detail ? {rowVersion: detail.rowVersion, ledgerNotes: form.notes} : {}),
     };
     try {
       const d = detail
@@ -269,6 +276,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
             <label><span>状態</span><select value={form.status} onChange={set('status')}>
               {Object.entries(statusLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select></label>
+            {detail && <label className="wide"><span>{notesLabel(detail)}</span><textarea rows={8} value={form.notes} onChange={set('notes')}/></label>}
           </div> : !detail ? <p className="muted">読み込み中…</p> : tab === '基本情報' ? <><div className="field-grid">
             {[['物件名', detail.name], ['物件コード', detail.propertyCode], ['別名', detail.aliases.join('、')], ['取引先（請求先）', detail.customerName],
               ['部署', detail.departmentName], ['当社担当', detail.ownerName],

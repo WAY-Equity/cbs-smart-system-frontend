@@ -31,6 +31,11 @@ function MapEmbed({address}: {address: string}) {
 /** 基本情報 below the property's own fields: 物件概要, 顧客情報, 常駐者, 管理スケジュール. */
 export function LedgerOverview({l}: {l: Ledger | null}) {
   if (!l) return <Section title="物件台帳"><NoLedger/></Section>;
+  // Made in the app only to hold 特記事項 (no 物件台帳 file yet).
+  if (!l.sourceFile) return <>
+    <Section title="特記事項"><Fields items={[['特記事項', l.notes, true]]}/></Section>
+    <Section title="物件台帳"><NoLedger/></Section>
+  </>;
   return <>
     <Section title="物件概要">
       <Fields items={[
@@ -63,7 +68,6 @@ export function LedgerOverview({l}: {l: Ledger | null}) {
           <td>{s.vendor || '自社'}</td>
         </tr>)}</tbody>
       </table></div> : blank}
-      {l.scheduleNotes && <p className="ledger-notes">{l.scheduleNotes}</p>}
     </Section>
     <p className="ledger-source">物件台帳 {l.sourceSheet}{l.sheetUpdatedOn ? `（更新日 ${day(l.sheetUpdatedOn)}）` : ''}{l.properties.length > 1 ? ` ・ 同じ台帳の物件: ${l.properties.map(p => p.propertyCode).join('、')}` : ''}</p>
   </>;

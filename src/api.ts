@@ -107,7 +107,7 @@ export type Ledger = {
   staff: {work: string; name: string; days: string; hours: string; phone: string}[];
   reports: {item: string; due: string; method: string}[];
   schedule: {group: string; item: string; months: number[]; vendor: string; monthlyFee: string; note: string}[];
-  scheduleNotes: string; income: LedgerLine[]; costs: LedgerLine[]; sheetUpdatedOn: string | null;
+  income: LedgerLine[]; costs: LedgerLine[]; sheetUpdatedOn: string | null;
   sourceFile: string; sourceSheet: string; updatedAt: string; properties: {id: string; propertyCode: string; name: string}[];
 };
 export type BillingLine = {
