@@ -72,7 +72,7 @@ function SortHeader<T>({col, sort, onSort}: {col: Column<T>; sort: string; onSor
   const Icon = dir === 'ascending' ? ArrowUp : dir === 'descending' ? ArrowDown : ArrowUpDown;
   return <th aria-sort={dir}>
     <button type="button" className={'sort-button' + (dir ? ' sorted' : '')} onClick={() => onSort(nextSort(sort, k))}
-      title={`${col.label}で並べ替え`}>{col.label}<Icon size={12} aria-hidden/></button>
+     >{col.label}<Icon size={12} aria-hidden/></button>
   </th>;
 }
 
@@ -118,20 +118,19 @@ function PrefsDialog<T>({columns, prefs, onSave, onClose}: {columns: Column<T>[]
           <input type="radio" name="text-size" checked={draft.textSize === v} onChange={() => setDraft(d => ({...d, textSize: v}))}/>{label}</label>)}
       </fieldset>
       <fieldset>
-        <legend>1ページの件数</legend>
+        <legend>表示件数</legend>
         {PAGE_SIZES.map(n => <label key={n} className="prefs-radio">
           <input type="radio" name="page-size" checked={draft.pageSize === n} onChange={() => setDraft(d => ({...d, pageSize: n}))}/>{n}件</label>)}
       </fieldset>
       <fieldset>
-        <legend>列の表示と順番</legend>
-        <p className="muted">チェックで表示／非表示、ドラッグか矢印で並べ替えます。</p>
+        <legend>列</legend>
         <ol className="prefs-columns">{draft.order.map((id, i) => {
           const c = byId(id);
           return <li key={id} draggable onDragStart={() => setDragId(id)} onDragEnd={() => setDragId(null)}
             onDragOver={e => { e.preventDefault(); if (dragId && dragId !== id) move(dragId, i); }}
             className={dragId === id ? 'dragging' : ''}>
             <GripVertical size={16} className="grip" aria-hidden/>
-            <label><input type="checkbox" checked={!draft.hidden.includes(id)} disabled={c.required} onChange={() => toggle(id)}/>{c.label}{c.required && <small>（常に表示）</small>}</label>
+            <label><input type="checkbox" checked={!draft.hidden.includes(id)} disabled={c.required} onChange={() => toggle(id)}/>{c.label}</label>
             <button type="button" aria-label={`${c.label}を上へ`} disabled={i === 0} onClick={() => move(id, i - 1)}><ArrowUp size={14}/></button>
             <button type="button" aria-label={`${c.label}を下へ`} disabled={i === draft.order.length - 1} onClick={() => move(id, i + 1)}><ArrowDown size={14}/></button>
           </li>;
@@ -150,7 +149,7 @@ function PrefsDialog<T>({columns, prefs, onSave, onClose}: {columns: Column<T>[]
 export function PrefsButton<T>({columns, prefs, onChange}: {columns: Column<T>[]; prefs: TablePrefs; onChange: (p: TablePrefs) => void}) {
   const [open, setOpen] = useState(false);
   return <>
-    <button type="button" className="icon-button prefs-button" aria-label="表示設定" title="表示設定（件数・列）" onClick={() => setOpen(true)}><Settings size={18}/></button>
+    <button type="button" className="icon-button prefs-button" aria-label="表示設定" onClick={() => setOpen(true)}><Settings size={18}/></button>
     {open && <PrefsDialog columns={columns} prefs={prefs} onSave={onChange} onClose={() => setOpen(false)}/>}
   </>;
 }

@@ -35,10 +35,10 @@ async function request(s: Session | null, method: string, path: string, body?: u
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, 'サーバーに接続できません。インターネット接続を確認して、もう一度お試しください。');
+    throw new ApiError(0, 'サーバーに接続できません。');
   }
   if (!res.ok) {
-    let msg = '読み込みに失敗しました。もう一度お試しください。';
+    let msg = '読み込みに失敗しました。';
     let field = '';
     try {
       const j = await res.json();

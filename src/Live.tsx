@@ -2,7 +2,7 @@
 // Plain Japanese, large touch targets, one action per button.
 import {useEffect, useRef, useState} from 'react';
 import {DataTable, Pager, PrefsButton, useTablePrefs, type Column} from './DataTable';
-import {Search, Download, Plus, ChevronRight, X, CheckCircle2, Building2, RefreshCw} from 'lucide-react';
+import {Search, Download, Plus, ChevronRight, X, Building2, RefreshCw} from 'lucide-react';
 import {
   api, downloadCsv, query, ApiError,
   type Session, type Lookups, type Page, type PropertyRow, type PropertyDetail, type PartyRow, type PartyDetail, type HistoryEntry,
@@ -43,7 +43,7 @@ function useDebounced<T>(value: T, ms = 300) {
 }
 
 function History({items, lookups}: {items: HistoryEntry[]; lookups: Lookups | null}) {
-  if (!items.length) return <p className="muted">更新履歴はまだありません。</p>;
+  if (!items.length) return <p className="muted">履歴なし</p>;
   const lists: Record<string, Lookups['people'] | undefined> = {departmentId: lookups?.departments, ownerId: lookups?.people, customerId: lookups?.customers};
   const label = (k: string, v: unknown) => k === 'status' ? statusLabels[String(v)] ?? v : lists[k]?.find(o => o.id === v)?.name ?? v;
   return <div>{items.map((h, i) => (
@@ -116,7 +116,6 @@ function WorkProcedure({p}: {p: PropertyRow}) {
   ];
   const rows = Array.from({length: 4});
   return <div className="procedure">
-    <p className="procedure-note">この物件の作業手順書はまだ登録されていません。項目はCBSの「日常清掃作業手順書」に合わせています。</p>
     <div className="field-grid">{head.map(([k, v]) =>
       <label key={k}><span>{k}</span><div className="field-value">{v}</div></label>)}</div>
     {(['A', 'B'] as const).map(g => <section key={g} className="procedure-steps">
@@ -231,7 +230,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
       {error && <p className="error" role="alert">{error} <button onClick={reload}><RefreshCw size={14}/>再読み込み</button></p>}
       <div className="table-wrap">
         {data && <DataTable columns={propertyColumns} prefs={prefs} rows={data.items} sort={sort} onSort={setSort} onOpen={p => openProperty(p.id)}/>}
-        {data && !data.items.length && <div className="empty"><Search size={28}/><h3>一致する物件がありません</h3><p>別の言葉（別名・物件コード・取引先名の一部）でも探せます。</p></div>}
+        {data && !data.items.length && <div className="empty"><Search size={28}/><h3>一致する物件がありません</h3></div>}
       </div>
       {data && data.total > 0 && <div className="table-footer">
         <span>{(page - 1) * prefs.pageSize + 1}–{(page - 1) * prefs.pageSize + data.items.length} / {data.total}件</span>
@@ -277,7 +276,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
           </div> : tab === '作業手順書' ? <WorkProcedure p={detail}/> : <History items={detail.history} lookups={lookups}/>}
         </div>
         <div className="dialog-footer">
-          <span><CheckCircle2 size={15}/>{session.personName ? `${session.personName} として保存します` : '名前なしで保存します'}</span>
+          <span>{session.personName}</span>
           {editing ? <>
             <button type="button" onClick={() => { if (detail) { setForm(toForm(detail, '')); setEditing(false); setFormError(''); } else setOpenId(null); }}>キャンセル</button>
             <button className="primary" type="submit" disabled={saving}>{saving ? '保存しています…' : '保存する'}</button>
@@ -389,7 +388,7 @@ export function LiveParties({session, lookups, onAuthError, notify, onOpenProper
       {error && <p className="error" role="alert">{error} <button onClick={reload}><RefreshCw size={14}/>再読み込み</button></p>}
       <div className="table-wrap">
         {data && <DataTable columns={partyColumns} prefs={prefs} rows={data.items} sort={sort} onSort={setSort} onOpen={p => openParty(p.id)}/>}
-        {data && !data.items.length && <div className="empty"><Search size={28}/><h3>一致する取引先がありません</h3><p>略称や「㈱」を付けない名前でも探せます。</p></div>}
+        {data && !data.items.length && <div className="empty"><Search size={28}/><h3>一致する取引先がありません</h3></div>}
       </div>
       {data && data.total > 0 && <div className="table-footer">
         <span>{(page - 1) * prefs.pageSize + 1}–{(page - 1) * prefs.pageSize + data.items.length} / {data.total}件</span>
@@ -421,11 +420,11 @@ export function LiveParties({session, lookups, onAuthError, notify, onOpenProper
             {detail.properties.length ? detail.properties.map(p =>
               <button type="button" className="related" key={p.id} onClick={() => { setOpenId(null); onOpenProperty(p.propertyCode); }}>
                 <Building2 size={18}/><span><strong>{p.name}</strong><small>{p.propertyCode}</small></span><ChevronRight size={16}/></button>)
-              : <p className="muted">この取引先が請求先の物件はまだありません。</p>}
+              : <p className="muted">物件なし</p>}
           </div> : <History items={detail.history} lookups={lookups}/>}
         </div>
         <div className="dialog-footer">
-          <span><CheckCircle2 size={15}/>{session.personName ? `${session.personName} として保存します` : '名前なしで保存します'}</span>
+          <span>{session.personName}</span>
           {editing ? <>
             <button type="button" onClick={() => { if (detail) { setForm(toPartyForm(detail)); setEditing(false); setFormError(''); } else setOpenId(null); }}>キャンセル</button>
             <button className="primary" type="submit" disabled={saving}>{saving ? '保存しています…' : '保存する'}</button>

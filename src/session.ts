@@ -28,7 +28,7 @@ export function useApiSession() {
       setError('');
     } catch {
       setSession(null);
-      setError('ログインを確認できませんでした。ページを再読み込みするか、ログアウトしてもう一度ログインしてください。');
+      setError('ログインできませんでした。再読み込みしてください。');
     }
   }, [isAuthenticated, user?.email, getAccessTokenSilently, getIdTokenClaims]);
   useEffect(() => {
@@ -41,7 +41,7 @@ export function useApiSession() {
   const onAuthError = useCallback(() => {
     if (Date.now() - lastForced.current < 30_000) {
       setSession(null);
-      setError('データベースに接続できませんでした（ログインが確認できません）。ログアウトしてもう一度ログインしてください。');
+      setError('ログインできませんでした。再ログインしてください。');
       return;
     }
     lastForced.current = Date.now();
