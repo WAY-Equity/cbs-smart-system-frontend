@@ -50,7 +50,7 @@ function History({items, lookups}: {items: HistoryEntry[]; lookups: Lookups | nu
   return <div>{items.map((h, i) => (
     <div className="history" key={i}>
       <strong>{actionLabels[h.action] || h.action}</strong>
-      <small>{h.at} · {h.actorName || '請求一覧から取込・名前なし'}</small>
+      <small>{h.at}{h.actorName ? ` · ${h.actorName}` : ''}</small>
       {Object.entries(h.diff || {}).map(([k, c]) => (
         <p key={k}>{fieldLabels[k] || k}：{show(label(k, c.before))} → {show(label(k, c.after))}</p>
       ))}
