@@ -94,6 +94,13 @@ export function Pager({page, pageSize, total, onPage}: {page: number; pageSize: 
       ? <span key={'gap' + i} className="pager-gap">…</span>
       : <button type="button" key={n} className={n === page ? 'current' : ''} aria-current={n === page ? 'page' : undefined} onClick={() => onPage(n)}>{n}</button>)}
     <button type="button" aria-label="次のページ" disabled={page >= pages} onClick={() => onPage(page + 1)}><ChevronRight size={16}/></button>
+    {pages > 7 && <form className="pager-jump" onSubmit={e => {
+      e.preventDefault();
+      const input = e.currentTarget.elements.namedItem('page') as HTMLInputElement;
+      const n = Math.trunc(Number(input.value));
+      if (n >= 1) onPage(Math.min(n, pages));
+      input.value = '';
+    }}><input name="page" type="number" min={1} max={pages} inputMode="numeric" aria-label="ページ番号" placeholder={`/${pages}`}/><button type="submit">移動</button></form>}
   </nav>;
 }
 

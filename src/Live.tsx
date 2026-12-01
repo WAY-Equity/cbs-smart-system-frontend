@@ -2,6 +2,7 @@
 // Plain Japanese, large touch targets, one action per button.
 import {useEffect, useRef, useState} from 'react';
 import {DataTable, Pager, PrefsButton, useTablePrefs, type Column} from './DataTable';
+import {LedgerOverview, ContractBilling, CostsVendors, QuotesOrders} from './PropertyTabs';
 import {Search, Download, Plus, ChevronRight, X, Building2, RefreshCw} from 'lucide-react';
 import {
   api, downloadCsv, query, ApiError,
@@ -107,11 +108,12 @@ function toForm(p: PropertyRow | null, defaultDept: string): PropertyForm {
 // fields so CBS can see where each item will go. Fields we already hold
 // (物件名, 取引先, 当社担当) are filled from 基本情報; the rest are empty
 // until the schema for procedures is agreed.
-function WorkProcedure({p}: {p: PropertyRow}) {
+function WorkProcedure({p}: {p: PropertyDetail}) {
+  const l = p.ledger;
   const blank = <span className="muted">未登録</span>;
   const head: [string, React.ReactNode][] = [
-    ['現場名', p.name], ['得意先名', p.customerName || blank], ['所在地', blank], ['連絡先', blank],
-    ['担当者（得意先）', blank], ['当社担当', p.ownerName || blank], ['出勤日', blank], ['作業員', blank],
+    ['現場名', p.name], ['得意先名', p.customerName || blank], ['所在地', l?.address || blank], ['連絡先', l?.customerTel || blank],
+    ['担当者（得意先）', l?.customerContact || blank], ['当社担当', p.ownerName || blank], ['出勤日', blank], ['作業員', blank],
     ['A 勤務時間（月〜土）', blank], ['B 勤務時間（日）', blank], ['詰所', blank], ['作成日', blank],
   ];
   const rows = Array.from({length: 4});
@@ -129,10 +131,10 @@ function WorkProcedure({p}: {p: PropertyRow}) {
 }
 
 const propertyColumns: Column<PropertyRow>[] = [
+  {id: 'code', label: '物件コード', sortKey: 'code', render: p => p.propertyCode},
   {id: 'name', label: '物件名', sortKey: 'name', required: true, render: p => <>
     <button className="row-title" onClick={e => { e.stopPropagation(); (e.currentTarget.closest('tr') as HTMLElement | null)?.click(); }}>{p.name}</button>
     {p.aliases.length > 0 && <small>別名：{p.aliases.join('、')}</small>}</>},
-  {id: 'code', label: '物件コード', sortKey: 'code', render: p => p.propertyCode},
   {id: 'customer', label: '取引先', sortKey: 'customer', render: p => p.customerName || '未設定'},
   {id: 'department', label: '部署', sortKey: 'department', render: p => p.departmentName || '未設定'},
   {id: 'owner', label: '当社担当', sortKey: 'owner', render: p => p.ownerName || '未設定'},
@@ -145,7 +147,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
   const [status, setStatus] = useState('');
   const [sort, setSort] = useState('');
   const [page, setPage] = useState(1);
-  const [prefs, setPrefs] = useTablePrefs('cbs-table-properties', propertyColumns);
+  const [prefs, setPrefs] = useTablePrefs('cbs-table-properties-v2', propertyColumns);
   const dq = useDebounced(q);
   useEffect(() => setPage(1), [dq, status, branch, sort, prefs.pageSize]);
   // A full 物件コード finds the property in any branch.
@@ -243,7 +245,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
         <div><small>{detail ? `${detail.propertyCode} / 物件` : '物件'}</small><h2>{editing ? (detail ? '編集' : '新しい物件を登録') : detail?.name ?? '読み込み中…'}</h2></div>
         <button className="icon-button" aria-label="閉じる" onClick={() => setOpenId(null)}><X/></button>
       </div>
-      {detail && !editing && <div className="tabs">{['基本情報', '作業手順書', '更新履歴'].map(t =>
+      {detail && !editing && <div className="tabs">{['基本情報', '契約・請求', '支払・業者', '見積・発注', '作業手順書', '更新履歴'].map(t =>
         <button className={tab === t ? 'selected' : ''} key={t} onClick={() => setTab(t)}>{t}</button>)}</div>}
       <form onSubmit={save}>
         <div className="dialog-body">
@@ -267,20 +269,22 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
             <label><span>状態</span><select value={form.status} onChange={set('status')}>
               {Object.entries(statusLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select></label>
-          </div> : !detail ? <p className="muted">読み込み中…</p> : tab === '基本情報' ? <div className="field-grid">
+          </div> : !detail ? <p className="muted">読み込み中…</p> : tab === '基本情報' ? <><div className="field-grid">
             {[['物件名', detail.name], ['物件コード', detail.propertyCode], ['別名', detail.aliases.join('、')], ['取引先（請求先）', detail.customerName],
               ['部署', detail.departmentName], ['当社担当', detail.ownerName],
               ['最終更新', fmtDate(detail.updatedAt)]].map(([k, v]) =>
               <label key={k} className={k === '物件名' || k === '別名' ? 'wide' : ''}><span>{k}</span><div className="field-value">{v || '未登録'}</div></label>)}
             <label><span>状態</span><div className="field-value"><StatusBadge value={detail.status}/></div></label>
-          </div> : tab === '作業手順書' ? <WorkProcedure p={detail}/> : <History items={detail.history} lookups={lookups}/>}
+          </div><LedgerOverview l={detail.ledger ?? null}/></> : tab === '契約・請求' ? <ContractBilling d={detail}/>
+          : tab === '支払・業者' ? <CostsVendors d={detail}/> : tab === '見積・発注' ? <QuotesOrders/>
+          : tab === '作業手順書' ? <WorkProcedure p={detail}/> : <History items={detail.history} lookups={lookups}/>}
         </div>
         <div className="dialog-footer">
           <span>{session.personName}</span>
           {editing ? <>
             <button type="button" onClick={() => { if (detail) { setForm(toForm(detail, '')); setEditing(false); setFormError(''); } else setOpenId(null); }}>キャンセル</button>
             <button className="primary" type="submit" disabled={saving}>{saving ? '保存しています…' : '保存する'}</button>
-          </> : detail && tab !== '作業手順書' && <button type="button" className="primary" onClick={() => { setTab('基本情報'); setEditing(true); }}>編集する</button>}
+          </> : detail && tab === '基本情報' && <button type="button" className="primary" onClick={() => { setTab('基本情報'); setEditing(true); }}>編集する</button>}
         </div>
       </form>
     </Dialog>

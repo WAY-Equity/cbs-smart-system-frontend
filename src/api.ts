@@ -98,7 +98,23 @@ export type PropertyRow = {
   ownerId: string | null; ownerName: string;
   status: string; aliases: string[]; updatedAt: string; rowVersion: number;
 };
-export type PropertyDetail = PropertyRow & {history: HistoryEntry[]};
+export type LedgerLine = {item: string; workMonth?: string; billMonth?: string; vendor?: string; amounts: Record<string, number>; total: number};
+export type Ledger = {
+  id: string; name: string; kind: string; address: string; latitude: number | null; longitude: number | null; access: string;
+  services: string[]; floorArea: string; buildingAct: string; notes: string; contractDate: string | null;
+  customerName: string; customerContact: string; customerAddress: string; customerTel: string; customerFax: string;
+  feeCleaningYear: number | null; feeFacilityYear: number | null; costCleaningYear: number | null; costFacilityYear: number | null;
+  staff: {work: string; name: string; days: string; hours: string; phone: string}[];
+  reports: {item: string; due: string; method: string}[];
+  schedule: {group: string; item: string; months: number[]; vendor: string; monthlyFee: string; note: string}[];
+  scheduleNotes: string; income: LedgerLine[]; costs: LedgerLine[]; sheetUpdatedOn: string | null;
+  sourceFile: string; sourceSheet: string; updatedAt: string; properties: {id: string; propertyCode: string; name: string}[];
+};
+export type BillingLine = {
+  rowNo: number; service: string; itemCode: string; workMonth: string; billMonth: string;
+  months: string[]; amounts: Record<string, number>; total: number | null; start: string; cancel: string; fileName: string;
+};
+export type PropertyDetail = PropertyRow & {history: HistoryEntry[]; billing?: BillingLine[]; ledger?: Ledger | null};
 
 export type PartyRow = {
   id: string; name: string; isCustomer: boolean; isVendor: boolean; billingNote: string;
