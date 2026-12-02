@@ -230,7 +230,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
     </div>
     <section className="card list-card">
       <div className="toolbar">
-        <label className="search"><Search size={20}/><input aria-label="物件を検索" placeholder="物件名・別名・物件コード・取引先名で検索" value={q} onChange={e => setQ(e.target.value)}/></label>
+        <label className={`search text-${prefs.textSize}`}><Search size={20}/><input aria-label="物件を検索" placeholder="物件名・別名・物件コード・取引先名で検索" value={q} onChange={e => setQ(e.target.value)}/></label>
         <select aria-label="状態で絞り込む" value={status} onChange={e => setStatus(e.target.value)}>
           <option value="">すべての状態</option>
           {Object.entries(statusLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -393,7 +393,7 @@ export function LiveParties({session, lookups, onAuthError, notify, onOpenProper
     </div>
     <section className="card list-card">
       <div className="toolbar">
-        <label className="search"><Search size={20}/><input aria-label="取引先を検索" placeholder="会社名・別名で検索" value={q} onChange={e => setQ(e.target.value)}/></label>
+        <label className={`search text-${prefs.textSize}`}><Search size={20}/><input aria-label="取引先を検索" placeholder="会社名・別名で検索" value={q} onChange={e => setQ(e.target.value)}/></label>
         <select aria-label="種類で絞り込む" value={kind} onChange={e => setKind(e.target.value)}>
           <option value="">顧客・業者すべて</option><option value="customer">顧客</option><option value="vendor">業者</option>
         </select>
