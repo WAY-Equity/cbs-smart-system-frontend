@@ -27,6 +27,26 @@ React / TypeScript / Vite。ログインにはAuth0のメール確認コード�
 
 業務の根拠と設計上の仮定は [DATA_MODEL.md](DATA_MODEL.md) を参照してください。
 
+## 共通データベースとの接続（第1リリース）
+
+`VITE_API_URL` を指定してビルドすると、「物件台帳」と「取引先」が共通データベース（[cbs-smart-system-backend](https://github.com/WAY-Equity/cbs-smart-system-backend)）に接続します。未指定ならこれまでどおりlocalStorageのデモです。
+
+- ログインはAuth0（メールのワンタイムコード）だけです。共有のユーザー名・パスワード画面はありません。APIにはAuth0のIDトークンを送り、更新履歴にはログインしたメールアドレスが残ります（`src/session.ts`）。
+- 物件名・別名・物件コード・フリガナ・住所の一部で検索できます（ひらがな、全角・半角、㈱の表記ゆれも同じものとして扱います）。
+- 一覧から開いて「編集する」で更新します。同時に別の人が保存していた場合は、上書きせずにお知らせします。
+- 「CSV出力」は、いま表示している検索・絞り込みの結果をExcelで開けるCSV（UTF-8 BOM付き）で出力します。
+- 接続時のメニューは「物件台帳」と「取引先」の2つだけです。作業予定・報告書・見積・関連資料・自動化は `VITE_API_URL` なしのデモでだけ表示されます。
+
+ローカルで試す：
+
+```sh
+# バックエンド（別ターミナル）: cbs-smart-system-backend で docker compose up --build
+#   APIはAuth0のトークンを確認するため AUTH0_DOMAIN=dev-m4cnup0ujpc2l7wn.us.auth0.com AUTH0_CLIENT_ID=hJYhsluI7zSN0JvevTtUODyMvInFN036 を付けて起動
+VITE_API_URL=http://127.0.0.1:8080 pnpm dev
+```
+
+本番で使うには、リポジトリ変数 `VITE_API_URL` にAPIのURLを設定します（GitHub Actionsのビルド時に読み込みます）。
+
 ## 自動化デモ（CBS説明用）
 
 左メニュー「自動化デモ」から4つの体験を選べます。

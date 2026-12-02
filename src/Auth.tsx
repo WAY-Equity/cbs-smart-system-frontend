@@ -67,9 +67,12 @@ function AuthenticatedDemo() {
   return <App accountActions={account}/>;
 }
 
+// redirect_uri is the page the app was opened from ('/' on the main site,
+// '/preview/index.html' for the preview build), so the login comes back to the
+// same build. Each such URL must be in Auth0's Allowed Callback URLs.
 export default function Auth() {
   return <Auth0Provider domain={authConfig.domain} clientId={authConfig.clientId} cacheLocation="localstorage"
-    authorizationParams={{ redirect_uri: window.location.origin + '/', scope: 'openid profile email', connection: 'email', ui_locales: 'ja' }}
+    authorizationParams={{ redirect_uri: window.location.origin + window.location.pathname, scope: 'openid profile email', connection: 'email', ui_locales: 'ja' }}
     onRedirectCallback={appState => { window.history.replaceState({}, document.title, safeReturnTo(appState?.returnTo, window.location.origin)); }}>
     <AuthenticatedDemo/>
   </Auth0Provider>;
