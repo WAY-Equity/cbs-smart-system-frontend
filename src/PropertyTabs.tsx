@@ -28,7 +28,7 @@ function MapEmbed({address}: {address: string}) {
   </div>;
 }
 
-/** 基本情報 below the property's own fields: 物件概要, 顧客情報, 常駐者, 管理スケジュール. */
+/** 基本情報 below the property's own fields: 物件概要, 顧客情報, 常駐者. */
 export function LedgerOverview({l}: {l: Ledger | null}) {
   if (!l) return <Section title="物件台帳"><NoLedger/></Section>;
   // Made in the app only to hold 特記事項 (no 物件台帳 file yet).
@@ -59,18 +59,22 @@ export function LedgerOverview({l}: {l: Ledger | null}) {
         <tbody>{l.reports.map((r, i) => <tr key={i}><td>{r.item}</td><td>{r.due}</td><td>{r.method}</td></tr>)}</tbody>
       </table></div>}
     </Section>
-    <Section title="管理スケジュール">
-      {l.schedule.length ? <div className="table-wrap"><table className="ledger-table schedule">
-        <thead><tr><th>項目</th>{FISCAL.map(m => <th key={m}>{m}月</th>)}<th>実施者</th></tr></thead>
-        <tbody>{l.schedule.map((s, i) => <tr key={i}>
-          <td>{s.group && <small>{s.group}</small>}{s.item.trim()}</td>
-          {FISCAL.map(m => <td key={m} className="mark">{s.months.includes(m) ? '○' : ''}</td>)}
-          <td>{s.vendor || '自社'}</td>
-        </tr>)}</tbody>
-      </table></div> : blank}
-    </Section>
     <p className="ledger-source">物件台帳 {l.sourceSheet}{l.sheetUpdatedOn ? `（更新日 ${day(l.sheetUpdatedOn)}）` : ''}{l.properties.length > 1 ? ` ・ 同じ台帳の物件: ${l.properties.map(p => p.propertyCode).join('、')}` : ''}</p>
   </>;
+}
+
+export function ManagementSchedule({l}: {l: Ledger | null}) {
+  if (!l?.sourceFile) return <Section title="管理スケジュール"><NoLedger/></Section>;
+  return <Section title="管理スケジュール">
+    {l.schedule.length ? <div className="table-wrap"><table className="ledger-table schedule">
+      <thead><tr><th>項目</th>{FISCAL.map(m => <th key={m}>{m}月</th>)}<th>実施者</th></tr></thead>
+      <tbody>{l.schedule.map((s, i) => <tr key={i}>
+        <td>{s.group && <small>{s.group}</small>}{s.item.trim()}</td>
+        {FISCAL.map(m => <td key={m} className="mark">{s.months.includes(m) ? '○' : ''}</td>)}
+        <td>{s.vendor || '自社'}</td>
+      </tr>)}</tbody>
+    </table></div> : blank}
+  </Section>;
 }
 
 function MonthTable({lines, extra}: {lines: LedgerLine[]; extra: [string, (l: LedgerLine) => string][]}) {

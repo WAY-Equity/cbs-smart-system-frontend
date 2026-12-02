@@ -2,7 +2,7 @@
 // Plain Japanese, large touch targets, one action per button.
 import {useEffect, useRef, useState} from 'react';
 import {DataTable, Pager, PrefsButton, useTablePrefs, type Column} from './DataTable';
-import {LedgerOverview, ContractBilling, CostsVendors, QuotesOrders} from './PropertyTabs';
+import {LedgerOverview, ManagementSchedule, ContractBilling, CostsVendors, QuotesOrders} from './PropertyTabs';
 import {Search, Download, Plus, ChevronRight, X, Building2, RefreshCw} from 'lucide-react';
 import {
   api, downloadCsv, query, ApiError,
@@ -255,7 +255,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
         <div><small>{detail ? `${detail.propertyCode} / 物件` : '物件'}</small><h2>{editing ? (detail ? '編集' : '新しい物件を登録') : detail?.name ?? '読み込み中…'}</h2></div>
         <button className="icon-button" aria-label="閉じる" onClick={() => setOpenId(null)}><X/></button>
       </div>
-      {detail && !editing && <div className="tabs">{['基本情報', '契約・請求', '支払・業者', '見積・発注', '作業手順書', '更新履歴'].map(t =>
+      {detail && !editing && <div className="tabs">{['基本情報', '管理スケジュール', '契約・請求', '支払・業者', '見積・発注', '作業手順書', '更新履歴'].map(t =>
         <button className={tab === t ? 'selected' : ''} key={t} onClick={() => setTab(t)}>{t}</button>)}</div>}
       <form noValidate onSubmit={save}>
         <div className="dialog-body">
@@ -286,7 +286,8 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
               ['最終更新', fmtDate(detail.updatedAt)]].map(([k, v]) =>
               <label key={k} className={k === '物件名' || k === '別名' ? 'wide' : ''}><span>{k}</span><div className="field-value">{v || '未登録'}</div></label>)}
             <label><span>状態</span><div className="field-value"><StatusBadge value={detail.status}/></div></label>
-          </div><LedgerOverview l={detail.ledger ?? null}/></> : tab === '契約・請求' ? <ContractBilling d={detail}/>
+          </div><LedgerOverview l={detail.ledger ?? null}/></> : tab === '管理スケジュール' ? <ManagementSchedule l={detail.ledger ?? null}/>
+          : tab === '契約・請求' ? <ContractBilling d={detail}/>
           : tab === '支払・業者' ? <CostsVendors d={detail}/> : tab === '見積・発注' ? <QuotesOrders/>
           : tab === '作業手順書' ? <WorkProcedure p={detail}/> : <History items={detail.history} lookups={lookups}/>}
         </div>
