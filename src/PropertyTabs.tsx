@@ -41,7 +41,7 @@ export function LedgerOverview({l}: {l: Ledger | null}) {
       <Fields items={[
         ['物件名（台帳）', l.name, true], ['所在地', l.address, true], ['交通', l.access], ['種別', l.kind],
         ['請負業務', l.services.join('・')], ['延床面積', l.floorArea && `${l.floorArea} ㎡`], ['ビル管法', l.buildingAct],
-        ['開始・変更年月日', day(l.contractDate)], ['特記事項', l.notes, true],
+        ['開始年月日', day(l.startDate)], ['変更年月日', day(l.changedOn)], ['特記事項', l.notes, true],
       ]}/>
       {l.address && <MapEmbed address={l.address}/>}
     </Section>

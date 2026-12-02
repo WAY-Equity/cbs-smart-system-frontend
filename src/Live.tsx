@@ -193,7 +193,10 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
     const body = {
       name: form.name, customerId: form.customerId, departmentId: form.departmentId, ownerId: form.ownerId, status: form.status,
       aliases: form.aliasesText.split('\n').map(s => s.trim()).filter(Boolean),
-      ...(detail ? {rowVersion: detail.rowVersion, ledgerNotes: form.notes} : {}),
+      ...(detail ? {rowVersion: detail.rowVersion} : {}),
+      // The 特記事項 belong to a ledger other properties may share: send them only
+      // when changed, with the ledger's version, so a stale page cannot overwrite them.
+      ...(detail && form.notes !== (detail.ledger?.notes ?? '') ? {ledgerNotes: form.notes, ledgerRowVersion: detail.ledger?.rowVersion ?? 0} : {}),
     };
     try {
       const d = detail
