@@ -21,18 +21,19 @@ export type TablePrefs = {order: string[]; hidden: string[]; pageSize: number; t
 export const TEXT_SIZES: [TextSize, string][] = [['small', '小'], ['medium', '標準'], ['large', '大']];
 // The text size is one choice for every table, not per table.
 const TEXT_SIZE_KEY = 'cbs-table-text-size';
+const DEFAULT_TEXT_SIZE: TextSize = 'small';
 function savedTextSize(): TextSize {
   try {
     const v = localStorage.getItem(TEXT_SIZE_KEY);
     if (v === 'small' || v === 'medium' || v === 'large') return v;
   } catch { /* default */ }
-  return 'medium';
+  return DEFAULT_TEXT_SIZE;
 }
 
 export const PAGE_SIZES = [10, 20, 50, 100];
 
 function defaults<T>(columns: Column<T>[]): TablePrefs {
-  return {order: columns.map(c => c.id), hidden: columns.filter(c => c.hidden).map(c => c.id), pageSize: 50, textSize: 'medium'};
+  return {order: columns.map(c => c.id), hidden: columns.filter(c => c.hidden).map(c => c.id), pageSize: 50, textSize: DEFAULT_TEXT_SIZE};
 }
 
 // Saved settings survive new columns being added or old ones removed.
