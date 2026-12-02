@@ -2,7 +2,7 @@
 // Plain Japanese, large touch targets, one action per button.
 import {useEffect, useRef, useState} from 'react';
 import {DataTable, Pager, PrefsButton, useTablePrefs, type Column} from './DataTable';
-import {LedgerOverview, ManagementSchedule, ContractBilling, CostsVendors, QuotesOrders} from './PropertyTabs';
+import {LedgerOverview, ManagementSchedule, MapEmbed, ContractBilling, CostsVendors, QuotesOrders} from './PropertyTabs';
 import {Search, Download, Plus, ChevronRight, X, Building2, RefreshCw} from 'lucide-react';
 import {
   api, downloadCsv, query, ApiError,
@@ -13,7 +13,7 @@ export const statusLabels: Record<string, string> = {active: '稼働中', needs_
 
 const fieldLabels: Record<string, string> = {
   propertyCode: '物件コード', name: '名称', customerId: '取引先', departmentId: '部署', ownerId: '当社担当',
-  status: '状態', aliases: '別名', ledgerNotes: '特記事項', isCustomer: '顧客', isVendor: '業者', billingNote: '請求・入金メモ',
+  status: '状態', address: '所在地', aliases: '別名', ledgerNotes: '特記事項', isCustomer: '顧客', isVendor: '業者', billingNote: '請求・入金メモ',
 };
 const actionLabels: Record<string, string> = {create: '登録', update: '更新'};
 
@@ -94,7 +94,7 @@ function useList<T>(session: Session, path: string, deps: unknown[], onAuthError
 
 // --- 物件 -------------------------------------------------------------------------
 
-type PropertyForm = {name: string; aliasesText: string; customerId: string; departmentId: string; ownerId: string; status: string; notes: string};
+type PropertyForm = {name: string; aliasesText: string; customerId: string; departmentId: string; ownerId: string; status: string; address: string; notes: string};
 
 // The 特記事項 belong to the 物件台帳, which several properties can share.
 function notesLabel(p: PropertyDetail) {
@@ -106,7 +106,7 @@ function toForm(p: PropertyDetail | null, defaultDept: string): PropertyForm {
   return {
     name: p?.name ?? '', aliasesText: (p?.aliases ?? []).join('\n'), customerId: p?.customerId ?? '',
     departmentId: p?.departmentId ?? defaultDept, ownerId: p?.ownerId ?? '', status: p?.status ?? 'active',
-    notes: p?.ledger?.notes ?? '',
+    address: p?.address ?? '', notes: p?.ledger?.notes ?? '',
   };
 }
 
@@ -191,7 +191,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
     if (!form.name.trim()) { setFormError('物件名を入力してください。'); return; }
     setSaving(true); setFormError(''); setConflict(false);
     const body = {
-      name: form.name, customerId: form.customerId, departmentId: form.departmentId, ownerId: form.ownerId, status: form.status,
+      name: form.name, customerId: form.customerId, departmentId: form.departmentId, ownerId: form.ownerId, status: form.status, address: form.address,
       aliases: form.aliasesText.split('\n').map(s => s.trim()).filter(Boolean),
       ...(detail ? {rowVersion: detail.rowVersion} : {}),
       // The 特記事項 belong to a ledger other properties may share: send them only
@@ -276,17 +276,19 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
               <option value="">未設定</option>
               {(lookups?.people ?? []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select></label>
+            <label className="wide"><span>所在地</span><input value={form.address} onChange={set('address')} placeholder={detail?.ledger?.address ?? ''}/></label>
             <label><span>状態</span><select value={form.status} onChange={set('status')}>
               {Object.entries(statusLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select></label>
             {detail && <label className="wide"><span>{notesLabel(detail)}</span><textarea rows={8} value={form.notes} onChange={set('notes')}/></label>}
           </div> : !detail ? <p className="muted">読み込み中…</p> : tab === '基本情報' ? <><div className="field-grid">
             {[['物件名', detail.name], ['物件コード', detail.propertyCode], ['別名', detail.aliases.join('、')], ['取引先（請求先）', detail.customerName],
+              ['所在地', detail.address ?? detail.ledger?.address ?? ''],
               ['部署', detail.departmentName], ['当社担当', detail.ownerName],
               ['最終更新', fmtDate(detail.updatedAt)]].map(([k, v]) =>
-              <label key={k} className={k === '物件名' || k === '別名' ? 'wide' : ''}><span>{k}</span><div className="field-value">{v || '未登録'}</div></label>)}
+              <label key={k} className={k === '物件名' || k === '別名' || k === '所在地' ? 'wide' : ''}><span>{k}</span><div className="field-value">{v || '未登録'}</div></label>)}
             <label><span>状態</span><div className="field-value"><StatusBadge value={detail.status}/></div></label>
-          </div><LedgerOverview l={detail.ledger ?? null}/></> : tab === '管理スケジュール' ? <ManagementSchedule l={detail.ledger ?? null}/>
+          </div>{(detail.address ?? detail.ledger?.address) && <MapEmbed address={(detail.address ?? detail.ledger?.address)!}/>}<LedgerOverview l={detail.ledger ?? null}/></> : tab === '管理スケジュール' ? <ManagementSchedule l={detail.ledger ?? null}/>
           : tab === '契約・請求' ? <ContractBilling d={detail}/>
           : tab === '支払・業者' ? <CostsVendors d={detail}/> : tab === '見積・発注' ? <QuotesOrders/>
           : tab === '作業手順書' ? <WorkProcedure p={detail}/> : <History items={detail.history} lookups={lookups}/>}

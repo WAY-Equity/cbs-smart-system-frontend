@@ -20,7 +20,7 @@ function NoLedger() {
   return <p className="muted">物件台帳 未登録</p>;
 }
 
-function MapEmbed({address}: {address: string}) {
+export function MapEmbed({address}: {address: string}) {
   const q = encodeURIComponent(address);
   return <div className="ledger-map">
     <iframe title="地図" loading="lazy" referrerPolicy="no-referrer" src={`https://maps.google.com/maps?q=${q}&output=embed`}/>
@@ -43,7 +43,6 @@ export function LedgerOverview({l}: {l: Ledger | null}) {
         ['請負業務', l.services.join('・')], ['延床面積', l.floorArea && `${l.floorArea} ㎡`], ['ビル管法', l.buildingAct],
         ['開始年月日', day(l.startDate)], ['変更年月日', day(l.changedOn)], ['特記事項', l.notes, true],
       ]}/>
-      {l.address && <MapEmbed address={l.address}/>}
     </Section>
     <Section title="顧客情報">
       <Fields items={[['顧客名', l.customerName, true], ['担当者', l.customerContact], ['住所', l.customerAddress],
