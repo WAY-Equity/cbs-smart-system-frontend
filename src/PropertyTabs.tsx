@@ -78,7 +78,7 @@ function MonthTable({lines, extra}: {lines: LedgerLine[]; extra: [string, (l: Le
   return <div className="table-wrap"><table className="ledger-table money">
     <thead><tr><th>業務項目</th>{extra.map(([h]) => <th key={h}>{h}</th>)}{FISCAL.map(m => <th key={m}>{m}月</th>)}<th>合計</th></tr></thead>
     <tbody>{lines.map((l, i) => <tr key={i}><td>{l.item}</td>{extra.map(([h, f]) => <td key={h}>{f(l)}</td>)}
-      {FISCAL.map(m => <td key={m}>{yen(l.amounts[String(m)])}</td>)}<td>{yen(l.total)}</td></tr>)}</tbody>
+      {FISCAL.map(m => <td key={m}>{l.amounts[String(m)] != null ? yen(l.amounts[String(m)]) : l.notes?.[String(m)] ?? ''}</td>)}<td>{yen(l.total)}</td></tr>)}</tbody>
     <tfoot><tr><td>月合計</td>{extra.map(([h]) => <td key={h}/>)}{FISCAL.map(m => <td key={m}>{yen(sum(m))}</td>)}
       <td>{yen(lines.reduce((t, l) => t + l.total, 0))}</td></tr></tfoot>
   </table></div>;

@@ -98,7 +98,7 @@ export type PropertyRow = {
   ownerId: string | null; ownerName: string;
   status: string; aliases: string[]; updatedAt: string; rowVersion: number;
 };
-export type LedgerLine = {item: string; workMonth?: string; billMonth?: string; vendor?: string; amounts: Record<string, number>; total: number};
+export type LedgerLine = {item: string; workMonth?: string; billMonth?: string; vendor?: string; amounts: Record<string, number>; notes?: Record<string, string>; total: number};
 export type Ledger = {
   id: string; name: string; kind: string; address: string; latitude: number | null; longitude: number | null; access: string;
   services: string[]; floorArea: string; buildingAct: string; notes: string; startDate: string | null; changedOn: string | null;
