@@ -289,7 +289,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
               <label key={k} className={k === '物件名' || k === '別名' || k === '所在地' ? 'wide' : ''}><span>{k}</span><div className="field-value">{v || '未登録'}</div></label>)}
             <label><span>状態</span><div className="field-value"><StatusBadge value={detail.status}/></div></label>
           </div>{(detail.address ?? detail.ledger?.address) && <MapEmbed address={(detail.address ?? detail.ledger?.address)!}/>}<LedgerOverview l={detail.ledger ?? null}/></> : tab === '管理スケジュール' ? <ManagementSchedule l={detail.ledger ?? null}/>
-          : tab === '契約・請求' ? <ContractBilling d={detail}/>
+          : tab === '契約・請求' ? <ContractBilling d={detail} session={session}/>
           : tab === '支払・業者' ? <CostsVendors d={detail}/> : tab === '見積・発注' ? <QuotesOrders/>
           : tab === '作業手順書' ? <WorkProcedure p={detail}/> : <History items={detail.history} lookups={lookups}/>}
         </div>

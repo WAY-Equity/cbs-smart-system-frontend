@@ -1,6 +1,7 @@
 // The property page's tabs built on the 物件台帳 (ledger) and the billing list.
 import type {ReactNode} from 'react';
-import type {Ledger, LedgerLine, BillingLine, PropertyDetail} from './api';
+import type {Ledger, LedgerLine, BillingLine, PropertyDetail, Session} from './api';
+import {PropertyBillingSections} from './Billing';
 
 const FISCAL = [10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9]; // CBS's year starts in October
 const yen = (n: number | null | undefined) => n == null ? '' : n.toLocaleString('ja-JP');
@@ -97,8 +98,9 @@ function BillingTable({lines}: {lines: BillingLine[]}) {
   </table></div>;
 }
 
-/** 契約・請求: the ledger's contract amounts and the billing-list lines. */
-export function ContractBilling({d}: {d: PropertyDetail}) {
+/** 契約・請求: the ledger's contract amounts, and the billing-list lines with
+ * what MF billed (the raw billing-list rows when no contract lines exist yet). */
+export function ContractBilling({d, session}: {d: PropertyDetail; session?: Session}) {
   const l = d.ledger;
   return <>
     <Section title="受託金額（年額）">
@@ -106,7 +108,8 @@ export function ContractBilling({d}: {d: PropertyDetail}) {
         ['合計', yen((l.feeCleaningYear ?? 0) + (l.feeFacilityYear ?? 0))]]}/> : <NoLedger/>}
     </Section>
     <Section title="契約（収支）">{l?.income.length ? <MonthTable lines={l.income} extra={[['実施月', x => x.workMonth ?? ''], ['請求月', x => x.billMonth ?? '']]}/> : l ? blank : <NoLedger/>}</Section>
-    <Section title="請求一覧"><BillingTable lines={d.billing ?? []}/></Section>
+    {session ? <PropertyBillingSections session={session} propertyId={d.id} fallback={d.billing ?? []}/>
+      : <Section title="請求一覧"><BillingTable lines={d.billing ?? []}/></Section>}
   </>;
 }
 

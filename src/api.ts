@@ -121,3 +121,31 @@ export type PartyRow = {
   aliases: string[]; propertyCount: number; updatedAt: string; rowVersion: number;
 };
 export type PartyDetail = PartyRow & {properties: {id: string; propertyCode: string; name: string}[]; history: HistoryEntry[]};
+
+// --- X2 売上・請求 (read-only) ---------------------------------------------
+
+export type ReconStatus = 'match' | 'unbilled' | 'unplanned' | 'diff';
+export type BillingMonth = {month: string; final: boolean; invoices: number; lines: number; amount: number};
+export type LineMonth = {month: string; planned: number | null; note?: string; billed: number | null; status?: ReconStatus};
+export type ContractLine = {
+  id: string; periodNo: number; itemCode: string | null; serviceName: string; monthlyBilling: boolean;
+  workMonths: string | null; billingRule: string | null; closingDay: string | null; billingDay: string | null;
+  ledgerMark: string; codeDepartment: string | null; workDepartment: string | null; isTs: boolean;
+  startsOn: string | null; cancelledOn: string | null; sharedCode: boolean; months: LineMonth[];
+};
+export type InvoiceLine = {
+  invoiceNo: string; bookedOn: string; final: boolean; itemName: string; itemCode: string | null;
+  amount: number; detail: string | null; contractLineId: string | null;
+};
+export type PropertyBilling = {months: BillingMonth[]; lines: ContractLine[]; invoices: InvoiceLine[]};
+export type ReconRow = {
+  status: ReconStatus; contractLineId: string | null; propertyId: string | null; propertyCode: string | null; propertyName: string | null;
+  customerName: string | null; itemCode: string | null; name: string; kind: string; department: string | null;
+  planned: number | null; billed: number | null; diff: number; planNote?: string; invoiceNos: string[];
+};
+export type Reconciliation = {month: string; final: boolean; counts: Partial<Record<ReconStatus, number>>; items: ReconRow[]};
+export type SalesInvoice = {
+  id: string; invoiceNo: string; customerId: string | null; customerName: string; subject: string | null;
+  invoiceDate: string; bookedOn: string; tags: string[]; subtotal: number; tax: number; total: number;
+  final: boolean; lines: number; unlinked: number;
+};
