@@ -221,6 +221,3 @@ export function LiveBilling({session, onAuthError, onOpenProperty}: {session: Se
 }
 
 /** 自動化: placeholder until the automation work starts. */
-export function LiveAutomation() {
-  return <section className="card"><div className="empty"><h3>自動化</h3><p>準備中</p></div></section>;
-}
