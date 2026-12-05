@@ -110,3 +110,12 @@ html{scroll-padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
  .live-table.sized-columns td,.live-table.sized-columns th{white-space:normal;overflow-wrap:anywhere}
 }
 @media(max-width:760px){.live-table colgroup{display:none}}
+
+.live-table.weighted-columns td,.live-table.weighted-columns .row-title{white-space:normal;overflow-wrap:anywhere}
+@media(min-width:761px){
+ .live-table.weighted-columns{table-layout:fixed}
+ .live-table.weighted-columns td,.live-table.weighted-columns th{padding-inline:8px}
+ .live-table.weighted-columns th[data-width-column]{padding-right:14px}
+ .live-table.weighted-columns .sort-button{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
+ .live-table.weighted-columns .sort-button svg{flex-shrink:0}
+}
