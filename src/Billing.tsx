@@ -89,35 +89,36 @@ type ReconItem = ReconRow & {id: string};
 const statusOrder: ReconStatus[] = ['diff', 'unbilled', 'unplanned', 'match'];
 
 const reconColumns: Column<ReconItem>[] = [
-  {id: 'status', label: '状態', sortKey: 'status', required: true, render: r => <ReconBadge status={r.status}/>},
-  {id: 'property', label: '物件', sortKey: 'property', render: r => r.propertyName},
-  {id: 'customer', label: '取引先', sortKey: 'customer', render: r => r.customerName},
-  {id: 'code', label: '品目コード', sortKey: 'code', render: r => <>{r.itemCode}{!r.contractLineId && r.kind !== 'contract' && <small>{kindLabels[r.kind] ?? r.kind}</small>}</>},
-  {id: 'name', label: '業務項目 / 品名', sortKey: 'name', render: r => r.name},
-  {id: 'department', label: '部署', sortKey: 'department', render: r => r.department},
-  {id: 'planned', label: '請求一覧', sortKey: 'planned', className: 'num', render: r => r.planned != null ? yen(r.planned) : r.planNote ?? ''},
-  {id: 'billed', label: 'MF', sortKey: 'billed', className: 'num', render: r => yen(r.billed)},
-  {id: 'diff', label: '差額', sortKey: 'diff', className: 'num', render: r => r.status === 'match' ? '' : yen(r.diff)},
-  {id: 'invoices', label: '請求書番号', sortKey: 'invoices', render: r => r.invoiceNos.join('、')},
+  {id: 'code', widthWeight: 9, label: '品目コード', sortKey: 'code', render: r => <>{r.itemCode}{!r.contractLineId && r.kind !== 'contract' && <small>{kindLabels[r.kind] ?? r.kind}</small>}</>},
+  {id: 'property', widthWeight: 16, label: '物件', sortKey: 'property', render: r => r.propertyName},
+  {id: 'customer', widthWeight: 15, label: '取引先', sortKey: 'customer', render: r => r.customerName},
+  {id: 'name', widthWeight: 18, label: '業務項目 / 品名', sortKey: 'name', render: r => r.name},
+  {id: 'department', widthWeight: 6, label: '部署', sortKey: 'department', render: r => r.department},
+  {id: 'planned', widthWeight: 8, label: '請求一覧', sortKey: 'planned', className: 'num', render: r => r.planned != null ? yen(r.planned) : r.planNote ?? ''},
+  {id: 'billed', widthWeight: 7, label: 'MF', sortKey: 'billed', className: 'num', render: r => yen(r.billed)},
+  {id: 'diff', widthWeight: 7, label: '差額', sortKey: 'diff', className: 'num', render: r => r.status === 'match' ? '' : yen(r.diff)},
+  {id: 'invoices', widthWeight: 8, label: '請求書番号', sortKey: 'invoices', render: r => r.invoiceNos.join('、')},
+  {id: 'status', widthWeight: 6, label: '状態', sortKey: 'status', required: true, render: r => <ReconBadge status={r.status}/>},
 ];
 
+
 const invoiceColumns: Column<SalesInvoice>[] = [
-  {id: 'number', label: '請求書番号', sortKey: 'number', required: true, render: v => v.invoiceNo},
-  {id: 'customer', label: '取引先', sortKey: 'customer', render: v => v.customerName},
-  {id: 'subject', label: '件名', sortKey: 'subject', render: v => v.subject},
-  {id: 'date', label: '請求日', sortKey: 'date', render: v => v.invoiceDate.slice(0, 10)},
-  {id: 'tags', label: 'タグ', sortKey: 'tags', render: v => v.tags.join('、')},
-  {id: 'subtotal', label: '小計', sortKey: 'subtotal', className: 'num', render: v => yen(v.subtotal)},
-  {id: 'total', label: '合計', sortKey: 'total', className: 'num', render: v => yen(v.total)},
-  {id: 'lines', label: '明細', sortKey: 'lines', className: 'num', render: v => yen(v.lines)},
-  {id: 'unlinked', label: '未照合', sortKey: 'unlinked', className: 'num', render: v => v.unlinked || ''},
+  {id: 'number', widthWeight: 9, label: '請求書番号', sortKey: 'number', required: true, render: v => v.invoiceNo},
+  {id: 'customer', widthWeight: 16, label: '取引先', sortKey: 'customer', render: v => v.customerName},
+  {id: 'subject', widthWeight: 22, label: '件名', sortKey: 'subject', render: v => v.subject},
+  {id: 'date', widthWeight: 10, label: '請求日', sortKey: 'date', render: v => v.invoiceDate.slice(0, 10)},
+  {id: 'tags', widthWeight: 13, label: 'タグ', sortKey: 'tags', render: v => v.tags.join('、')},
+  {id: 'subtotal', widthWeight: 9, label: '小計', sortKey: 'subtotal', className: 'num', render: v => yen(v.subtotal)},
+  {id: 'total', widthWeight: 9, label: '合計', sortKey: 'total', className: 'num', render: v => yen(v.total)},
+  {id: 'lines', widthWeight: 6, label: '明細', sortKey: 'lines', className: 'num', render: v => yen(v.lines)},
+  {id: 'unlinked', widthWeight: 6, label: '未照合', sortKey: 'unlinked', className: 'num', render: v => v.unlinked || ''},
 ];
 
 function useBillingList<T, R extends {total: number}>(
   session: Session, path: string | null, params: Record<string, string>, onAuthError: () => void,
-  storageKey: string, columns: Column<T>[], defaultSort = '',
+  storageKey: string, columns: Column<T>[], defaultSort = '', previousOrder?: string[],
 ) {
-  const [prefs, setPrefs] = useTablePrefs(storageKey, columns);
+  const [prefs, setPrefs] = useTablePrefs(storageKey, columns, previousOrder);
   const [sort, setSort] = useState('');
   const scope = query({...params, sort, limit: prefs.pageSize});
   const [cursor, setCursor] = useState({scope, page: 1});
@@ -170,7 +171,7 @@ export function LiveBilling({session, onAuthError, onOpenProperty}: {session: Se
   useEffect(() => { if (!month && months.data?.length) setMonth(months.data[0].month); }, [months.data, month]);
   const key = q.trim();
   const recon = useBillingList<ReconItem, Reconciliation>(session, month && view === 'recon' ? '/api/v1/billing/reconciliation' : null,
-    {month, status, q: key}, onAuthError, 'cbs-table-billing-reconciliation', reconColumns, 'status');
+    {month, status, q: key}, onAuthError, 'cbs-table-billing-reconciliation', reconColumns, 'status', ['status', 'property', 'customer', 'code', 'name', 'department', 'planned', 'billed', 'diff', 'invoices']);
   const invoices = useBillingList<SalesInvoice, Page<SalesInvoice>>(session, month && view === 'invoices' ? '/api/v1/sales-invoices' : null,
     {month, q: key}, onAuthError, 'cbs-table-billing-invoices', invoiceColumns);
   const rows = (recon.data?.items ?? []).map((row, i) => ({...row, id: row.contractLineId ?? String(recon.offset + i)}));

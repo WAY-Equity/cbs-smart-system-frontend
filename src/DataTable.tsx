@@ -11,6 +11,7 @@ export type Column<T> = {
   render: (row: T) => ReactNode;
   className?: string;
   required?: boolean; // cannot be hidden (the column that opens the row)
+  widthWeight?: number; // relative share of the table before columns are resized
   hidden?: boolean; // hidden until turned on in settings
 };
 
@@ -48,11 +49,17 @@ function fit<T>(p: TablePrefs, columns: Column<T>[]): TablePrefs {
   return {order, hidden, widths, pageSize: PAGE_SIZES.includes(p.pageSize) ? p.pageSize : 50, textSize: savedTextSize()};
 }
 
-export function useTablePrefs<T>(storageKey: string, columns: Column<T>[]) {
+export function useTablePrefs<T>(storageKey: string, columns: Column<T>[], previousOrder?: string[]) {
   const [prefs, setPrefs] = useState<TablePrefs>(() => {
     try {
       const raw = localStorage.getItem(storageKey);
-      if (raw) return fit(JSON.parse(raw) as TablePrefs, columns);
+      if (raw) {
+        const saved = JSON.parse(raw) as TablePrefs;
+        if (previousOrder && saved.order.join(',') === previousOrder.join(',')) {
+          saved.order = columns.map(c => c.id);
+        }
+        return fit(saved, columns);
+      }
     } catch { /* fall back to the defaults */ }
     return {...defaults(columns), textSize: savedTextSize()};
   });
@@ -182,6 +189,7 @@ export function DataTable<T extends {id: string}>({columns, prefs, rows, sort, o
   const shown = prefs.order.map(id => columns.find(c => c.id === id)!).filter(c => c && !prefs.hidden.includes(c.id));
   const widths = draft ?? prefs.widths;
   const sized = shown.some(c => widths[c.id] !== undefined);
+  const weightTotal = shown.reduce((sum, c) => sum + (c.widthWeight ?? 0), 0);
   const widthFor = (id: string) => widths[id] ?? 160;
   const measuredWidths = () => {
     const measured = {...prefs.widths};
@@ -195,9 +203,11 @@ export function DataTable<T extends {id: string}>({columns, prefs, rows, sort, o
   const offset = (page - 1) * prefs.pageSize;
   return <>
     <div className="table-wrap">
-      <table ref={table} className={'live-table text-' + prefs.textSize + (onOpen ? ' has-row-action' : '') + (sized ? ' sized-columns' : '')}
+      <table ref={table} className={'live-table text-' + prefs.textSize + (onOpen ? ' has-row-action' : '') + (sized ? ' sized-columns' : '') + (weightTotal ? ' weighted-columns' : '')}
         style={sized ? {'--table-width': shown.reduce((sum, c) => sum + widthFor(c.id), 0) + 'px'} as CSSProperties : undefined}>
-        {sized && <colgroup>{shown.map(c => <col key={c.id} style={{width: widthFor(c.id)}}/>)}</colgroup>}
+        {(sized || weightTotal > 0) && <colgroup>{shown.map(c => (
+          <col key={c.id} style={{width: sized ? widthFor(c.id) : ((c.widthWeight ?? 0) / weightTotal * 100) + '%'}}/>
+        ))}</colgroup>}
         <thead><tr>{shown.map(c => <SortHeader key={c.id} col={c} sort={sort} onSort={onSort}>
           <button type="button" className="column-resize" aria-label={c.label + 'の列幅を調整'}
             title="ドラッグまたは左右キーで列幅を調整"
