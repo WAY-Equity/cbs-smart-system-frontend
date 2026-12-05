@@ -1,8 +1,7 @@
 // A list table in the style of the AWS console: sortable headers, numbered
 // pages, and a ⚙ settings panel (page size, which columns show, their order).
-// Sorting and paging are done by the API (?sort=, ?limit=, ?offset=) so they
-// cover every row, not only the page on screen. Settings are kept per browser.
-import {useEffect, useRef, useState, type ReactNode} from 'react';
+// Callers supply the current page and sort order. Settings are kept per browser.
+import {useEffect, useRef, useState, type CSSProperties, type ReactNode} from 'react';
 import {ArrowUp, ArrowDown, ArrowUpDown, ChevronLeft, ChevronRight, Settings, GripVertical} from 'lucide-react';
 
 export type Column<T> = {
@@ -16,7 +15,10 @@ export type Column<T> = {
 };
 
 export type TextSize = 'small' | 'medium' | 'large';
-export type TablePrefs = {order: string[]; hidden: string[]; pageSize: number; textSize: TextSize};
+export type TablePrefs = {order: string[]; hidden: string[]; pageSize: number; textSize: TextSize; widths: Record<string, number>};
+const MIN_COLUMN_WIDTH = 64;
+const MAX_COLUMN_WIDTH = 1600;
+const columnWidth = (width: number) => Math.max(MIN_COLUMN_WIDTH, Math.min(MAX_COLUMN_WIDTH, Math.round(width)));
 
 export const TEXT_SIZES: [TextSize, string][] = [['small', '小'], ['medium', '標準'], ['large', '大']];
 // The text size is one choice for every table, not per table.
@@ -33,7 +35,7 @@ function savedTextSize(): TextSize {
 export const PAGE_SIZES = [10, 20, 50, 100];
 
 function defaults<T>(columns: Column<T>[]): TablePrefs {
-  return {order: columns.map(c => c.id), hidden: columns.filter(c => c.hidden).map(c => c.id), pageSize: 50, textSize: DEFAULT_TEXT_SIZE};
+  return {order: columns.map(c => c.id), hidden: columns.filter(c => c.hidden).map(c => c.id), pageSize: 50, textSize: DEFAULT_TEXT_SIZE, widths: {}};
 }
 
 // Saved settings survive new columns being added or old ones removed.
@@ -41,7 +43,9 @@ function fit<T>(p: TablePrefs, columns: Column<T>[]): TablePrefs {
   const ids = columns.map(c => c.id);
   const order = [...p.order.filter(id => ids.includes(id)), ...ids.filter(id => !p.order.includes(id))];
   const hidden = p.hidden.filter(id => ids.includes(id) && !columns.find(c => c.id === id)?.required);
-  return {order, hidden, pageSize: PAGE_SIZES.includes(p.pageSize) ? p.pageSize : 50, textSize: savedTextSize()};
+  const widths = Object.fromEntries(Object.entries(p.widths ?? {}).filter(([id, width]) => ids.includes(id) && Number.isFinite(width))
+    .map(([id, width]) => [id, columnWidth(width)]));
+  return {order, hidden, widths, pageSize: PAGE_SIZES.includes(p.pageSize) ? p.pageSize : 50, textSize: savedTextSize()};
 }
 
 export function useTablePrefs<T>(storageKey: string, columns: Column<T>[]) {
@@ -66,14 +70,16 @@ function nextSort(cur: string, key: string) {
   return cur === key ? '-' + key : cur === '-' + key ? '' : key;
 }
 
-function SortHeader<T>({col, sort, onSort}: {col: Column<T>; sort: string; onSort: (s: string) => void}) {
-  if (!col.sortKey) return <th>{col.label}</th>;
-  const k = col.sortKey;
-  const dir = sort === k ? 'ascending' : sort === '-' + k ? 'descending' : undefined;
+function SortHeader<T>({col, sort, onSort, children}: {
+  col: Column<T>; sort: string; onSort: (s: string) => void; children: ReactNode;
+}) {
+  const key = col.sortKey;
+  const dir = key && sort === key ? 'ascending' : key && sort === '-' + key ? 'descending' : undefined;
   const Icon = dir === 'ascending' ? ArrowUp : dir === 'descending' ? ArrowDown : ArrowUpDown;
-  return <th aria-sort={dir}>
-    <button type="button" className={'sort-button' + (dir ? ' sorted' : '')} onClick={() => onSort(nextSort(sort, k))}
-     >{col.label}<Icon size={12} aria-hidden/></button>
+  return <th aria-sort={dir} className={col.className} data-width-column={col.id}>
+    {key ? <button type="button" className={'sort-button' + (dir ? ' sorted' : '')}
+      onClick={() => onSort(nextSort(sort, key))}>{col.label}<Icon size={12} aria-hidden/></button> : col.label}
+    {children}
   </th>;
 }
 
@@ -165,16 +171,65 @@ export function PrefsButton<T>({columns, prefs, onChange}: {columns: Column<T>[]
   </>;
 }
 
-export function DataTable<T extends {id: string}>({columns, prefs, rows, sort, onSort, onOpen}: {
-  columns: Column<T>[]; prefs: TablePrefs; rows: T[]; sort: string; onSort: (s: string) => void; onOpen: (row: T) => void;
+export function DataTable<T extends {id: string}>({columns, prefs, rows, sort, onSort, onOpen, onWidthsChange}: {
+  columns: Column<T>[]; prefs: TablePrefs; rows: T[]; sort: string; onSort: (s: string) => void;
+  onOpen?: (row: T) => void; onWidthsChange: (widths: TablePrefs['widths']) => void;
 }) {
+  const table = useRef<HTMLTableElement>(null);
+  const [draft, setDraft] = useState<TablePrefs['widths'] | null>(null);
+  const drag = useRef<{pointer: number; x: number; id: string; widths: TablePrefs['widths']} | null>(null);
   const shown = prefs.order.map(id => columns.find(c => c.id === id)!).filter(c => c && !prefs.hidden.includes(c.id));
-  return <table className={'live-table text-' + prefs.textSize}>
-    <thead><tr>{shown.map(c => <SortHeader key={c.id} col={c} sort={sort} onSort={onSort}/>)}<th/></tr></thead>
+  const widths = draft ?? prefs.widths;
+  const sized = shown.some(c => widths[c.id] !== undefined);
+  const widthFor = (id: string) => widths[id] ?? 160;
+  const measuredWidths = () => {
+    const measured = {...prefs.widths};
+    for (const cell of table.current?.querySelectorAll<HTMLTableCellElement>('th[data-width-column]') ?? []) {
+      measured[cell.dataset.widthColumn!] = columnWidth(cell.getBoundingClientRect().width);
+    }
+    return measured;
+  };
+  const finish = () => { drag.current = null; setDraft(null); };
+
+  return <table ref={table} className={'live-table text-' + prefs.textSize + (onOpen ? ' has-row-action' : '') + (sized ? ' sized-columns' : '')}
+    style={sized ? {'--table-width': (shown.reduce((sum, c) => sum + widthFor(c.id), 0) + (onOpen ? 48 : 0)) + 'px'} as CSSProperties : undefined}>
+    {sized && <colgroup>{shown.map(c => <col key={c.id} style={{width: widthFor(c.id)}}/>)}{onOpen && <col style={{width: 48}}/>}</colgroup>}
+    <thead><tr>{shown.map(c => <SortHeader key={c.id} col={c} sort={sort} onSort={onSort}>
+      <button type="button" className="column-resize" aria-label={c.label + 'の列幅を調整'}
+        title="ドラッグまたは左右キーで列幅を調整"
+        onPointerDown={e => {
+          if (e.button !== 0 || drag.current) return;
+          const widths = measuredWidths();
+          drag.current = {pointer: e.pointerId, x: e.clientX, id: c.id, widths};
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={e => {
+          const active = drag.current;
+          if (active?.pointer === e.pointerId && Math.abs(e.clientX - active.x) >= 2) {
+            setDraft({...active.widths, [active.id]: columnWidth(active.widths[active.id] + e.clientX - active.x)});
+          }
+        }}
+        onPointerUp={e => {
+          const active = drag.current;
+          if (active?.pointer !== e.pointerId) return;
+          if (Math.abs(e.clientX - active.x) >= 2) {
+            onWidthsChange({...active.widths, [active.id]: columnWidth(active.widths[active.id] + e.clientX - active.x)});
+          }
+          finish();
+        }}
+        onPointerCancel={e => { if (drag.current?.pointer === e.pointerId) finish(); }}
+        onLostPointerCapture={e => { if (drag.current?.pointer === e.pointerId) finish(); }}
+        onKeyDown={e => {
+          if (drag.current || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+          e.preventDefault();
+          const widths = measuredWidths();
+          onWidthsChange({...widths, [c.id]: columnWidth(widths[c.id] + (e.key === 'ArrowLeft' ? -10 : 10))});
+        }}/>
+    </SortHeader>)}{onOpen && <th/>}</tr></thead>
     <tbody>{rows.map(r => (
-      <tr key={r.id} onClick={() => onOpen(r)}>
+      <tr key={r.id} onClick={onOpen && (() => onOpen(r))}>
         {shown.map(c => <td key={c.id} data-label={c.label} data-col={c.id} className={c.className}>{c.render(r)}</td>)}
-        <td className="live-chevron"><ChevronRight size={18}/></td>
+        {onOpen && <td className="live-chevron"><ChevronRight size={18}/></td>}
       </tr>
     ))}</tbody>
   </table>;

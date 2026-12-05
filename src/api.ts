@@ -143,7 +143,7 @@ export type ReconRow = {
   customerName: string | null; itemCode: string | null; name: string; kind: string; department: string | null;
   planned: number | null; billed: number | null; diff: number; planNote?: string; invoiceNos: string[];
 };
-export type Reconciliation = {month: string; final: boolean; counts: Partial<Record<ReconStatus, number>>; items: ReconRow[]};
+export type Reconciliation = {month: string; final: boolean; counts: Partial<Record<ReconStatus, number>>; items: ReconRow[]; total: number};
 export type SalesInvoice = {
   id: string; invoiceNo: string; customerId: string | null; customerName: string; subject: string | null;
   invoiceDate: string; bookedOn: string; tags: string[]; subtotal: number; tax: number; total: number;

@@ -1,3 +1,4 @@
+import {isStaging} from './auth-config';
 // Screens backed by the real API: 物件 and 取引先 (login is Auth0, see session.ts).
 // Plain Japanese, large touch targets, one action per button.
 import {useEffect, useRef, useState} from 'react';
@@ -225,7 +226,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
 
   return <>
     <div className="live-actions">
-      <button onClick={exportCsv}><Download size={18}/>CSV出力</button>
+      {!isStaging && <button onClick={exportCsv}><Download size={18}/>CSV出力</button>}
       <button className="primary" onClick={startNew}><Plus size={18}/>物件を登録</button>
     </div>
     <section className="card list-card">
@@ -241,7 +242,7 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
       </div>
       {error && <p className="error" role="alert">{error} <button onClick={reload}><RefreshCw size={14}/>再読み込み</button></p>}
       <div className="table-wrap">
-        {data && <DataTable columns={propertyColumns} prefs={prefs} rows={data.items} sort={sort} onSort={setSort} onOpen={p => openProperty(p.id)}/>}
+        {data && <DataTable columns={propertyColumns} prefs={prefs} rows={data.items} sort={sort} onSort={setSort} onWidthsChange={widths => setPrefs(p => ({...p, widths}))} onOpen={p => openProperty(p.id)}/>}
         {data && !data.items.length && <div className="empty"><Search size={28}/><h3>一致する物件がありません</h3></div>}
       </div>
       {data && data.total > 0 && <div className="table-footer">
@@ -391,7 +392,7 @@ export function LiveParties({session, lookups, onAuthError, notify, onOpenProper
 
   return <>
     <div className="live-actions">
-      <button onClick={exportCsv}><Download size={18}/>CSV出力</button>
+      {!isStaging && <button onClick={exportCsv}><Download size={18}/>CSV出力</button>}
       <button className="primary" onClick={startNew}><Plus size={18}/>取引先を登録</button>
     </div>
     <section className="card list-card">
@@ -406,7 +407,7 @@ export function LiveParties({session, lookups, onAuthError, notify, onOpenProper
       </div>
       {error && <p className="error" role="alert">{error} <button onClick={reload}><RefreshCw size={14}/>再読み込み</button></p>}
       <div className="table-wrap">
-        {data && <DataTable columns={partyColumns} prefs={prefs} rows={data.items} sort={sort} onSort={setSort} onOpen={p => openParty(p.id)}/>}
+        {data && <DataTable columns={partyColumns} prefs={prefs} rows={data.items} sort={sort} onSort={setSort} onWidthsChange={widths => setPrefs(p => ({...p, widths}))} onOpen={p => openParty(p.id)}/>}
         {data && !data.items.length && <div className="empty"><Search size={28}/><h3>一致する取引先がありません</h3></div>}
       </div>
       {data && data.total > 0 && <div className="table-footer">
