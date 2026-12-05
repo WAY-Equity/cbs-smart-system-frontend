@@ -1,9 +1,10 @@
 // 売上・請求 (X2, read-only): the 請求一覧 plan next to what MF クラウド billed.
 import {useEffect, useState, type ReactNode} from 'react';
 import {Search} from 'lucide-react';
+import {DataTable, Pager, PrefsButton, useTablePrefs, type Column, type TablePrefs} from './DataTable';
 import {
   api, query, ApiError,
-  type Session, type BillingMonth, type PropertyBilling, type Reconciliation, type ReconStatus, type SalesInvoice, type Page, type BillingLine,
+  type Session, type BillingMonth, type PropertyBilling, type Reconciliation, type ReconStatus, type ReconRow, type SalesInvoice, type Page, type BillingLine,
 } from './api';
 
 export const reconLabels: Record<ReconStatus, string> = {match: '一致', unbilled: '未請求', unplanned: '予定外', diff: '金額差'};
@@ -18,7 +19,7 @@ export function ReconBadge({status}: {status?: ReconStatus}) {
 }
 
 function useApi<T>(session: Session, path: string | null, onAuthError?: () => void) {
-  const [data, setData] = useState<T | null>(null);
+  const [result, setResult] = useState<{path: string; session: Session; data: T} | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   useEffect(() => {
@@ -26,17 +27,18 @@ function useApi<T>(session: Session, path: string | null, onAuthError?: () => vo
     let live = true;
     setLoading(true); setError('');
     api<T>(session, 'GET', path)
-      .then(d => { if (live) setData(d); })
+      .then(d => { if (live) setResult({path, session, data: d}); })
       .catch(err => {
         if (!live) return;
         if (err instanceof ApiError && err.status === 401) onAuthError?.();
-        setData(null);
+        setResult(null);
         setError(err instanceof ApiError ? err.message : '読み込みに失敗しました。');
       })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [session, path]); // eslint-disable-line react-hooks/exhaustive-deps
-  return {data, error, loading};
+  const previous = result?.session === session ? result : null;
+  return {data: previous?.path === path ? previous.data : null, previousData: previous?.data, error, loading};
 }
 
 function Section({title, children}: {title: string; children: ReactNode}) {
@@ -83,6 +85,85 @@ export function PropertyBillingSections({session, propertyId, fallback}: {sessio
   </>;
 }
 
+type ReconItem = ReconRow & {id: string};
+const statusOrder: ReconStatus[] = ['diff', 'unbilled', 'unplanned', 'match'];
+
+const reconColumns: Column<ReconItem>[] = [
+  {id: 'status', label: '状態', sortKey: 'status', required: true, render: r => <ReconBadge status={r.status}/>},
+  {id: 'property', label: '物件', sortKey: 'property', render: r => r.propertyName},
+  {id: 'customer', label: '取引先', sortKey: 'customer', render: r => r.customerName},
+  {id: 'code', label: '品目コード', sortKey: 'code', render: r => <>{r.itemCode}{!r.contractLineId && r.kind !== 'contract' && <small>{kindLabels[r.kind] ?? r.kind}</small>}</>},
+  {id: 'name', label: '業務項目 / 品名', sortKey: 'name', render: r => r.name},
+  {id: 'department', label: '部署', sortKey: 'department', render: r => r.department},
+  {id: 'planned', label: '請求一覧', sortKey: 'planned', className: 'num', render: r => r.planned != null ? yen(r.planned) : r.planNote ?? ''},
+  {id: 'billed', label: 'MF', sortKey: 'billed', className: 'num', render: r => yen(r.billed)},
+  {id: 'diff', label: '差額', sortKey: 'diff', className: 'num', render: r => r.status === 'match' ? '' : yen(r.diff)},
+  {id: 'invoices', label: '請求書番号', sortKey: 'invoices', render: r => r.invoiceNos.join('、')},
+];
+
+const invoiceColumns: Column<SalesInvoice>[] = [
+  {id: 'number', label: '請求書番号', sortKey: 'number', required: true, render: v => v.invoiceNo},
+  {id: 'customer', label: '取引先', sortKey: 'customer', render: v => v.customerName},
+  {id: 'subject', label: '件名', sortKey: 'subject', render: v => v.subject},
+  {id: 'date', label: '請求日', sortKey: 'date', render: v => v.invoiceDate.slice(0, 10)},
+  {id: 'tags', label: 'タグ', sortKey: 'tags', render: v => v.tags.join('、')},
+  {id: 'subtotal', label: '小計', sortKey: 'subtotal', className: 'num', render: v => yen(v.subtotal)},
+  {id: 'total', label: '合計', sortKey: 'total', className: 'num', render: v => yen(v.total)},
+  {id: 'lines', label: '明細', sortKey: 'lines', className: 'num', render: v => yen(v.lines)},
+  {id: 'unlinked', label: '未照合', sortKey: 'unlinked', className: 'num', render: v => v.unlinked || ''},
+];
+
+function useBillingList<T, R extends {total: number}>(
+  session: Session, path: string | null, params: Record<string, string>, onAuthError: () => void,
+  storageKey: string, columns: Column<T>[], defaultSort = '',
+) {
+  const [prefs, setPrefs] = useTablePrefs(storageKey, columns);
+  const [sort, setSort] = useState('');
+  const scope = query({...params, sort, limit: prefs.pageSize});
+  const [cursor, setCursor] = useState({scope, page: 1});
+  const page = cursor.scope === scope ? cursor.page : 1;
+  const offset = (page - 1) * prefs.pageSize;
+  const response = useApi<R>(session, path && path + query({...params, sort: sort || defaultSort, limit: prefs.pageSize, offset}), onAuthError);
+
+  useEffect(() => {
+    if (cursor.scope !== scope) {
+      setCursor({scope, page: 1});
+      return;
+    }
+    if (!response.data) return;
+    const lastPage = Math.max(1, Math.ceil(response.data.total / prefs.pageSize));
+    if (page > lastPage) setCursor({scope, page: lastPage});
+  }, [response.data, cursor.scope, page, scope, prefs.pageSize]);
+
+  return {
+    ...response, page, offset, sort, prefs, setPrefs, setSort,
+    onPage: (page: number) => setCursor({scope, page}),
+  };
+}
+
+function BillingTable<T extends {id: string}>({
+  columns, rows, total, prefs, onPrefs, sort, onSort, page, onPage, loading, error,
+}: {
+  columns: Column<T>[]; rows: T[]; total: number; prefs: TablePrefs; onPrefs: (p: TablePrefs) => void;
+  sort: string; onSort: (s: string) => void; page: number; onPage: (p: number) => void; loading: boolean; error: string;
+}) {
+  const offset = (page - 1) * prefs.pageSize;
+  return <>
+    <div className="toolbar">
+      <span className="count">{loading ? '読み込み中…' : `${total}件`}</span>
+      {total > 0 && <Pager page={page} pageSize={prefs.pageSize} total={total} onPage={onPage}/>}
+      <PrefsButton columns={columns} prefs={prefs} onChange={onPrefs}/>
+    </div>
+    {error && <p className="error" role="alert">{error}</p>}
+    <div className="table-wrap">
+      <DataTable columns={columns} prefs={prefs} rows={rows} sort={sort} onSort={onSort}
+        onWidthsChange={widths => onPrefs({...prefs, widths})}/>
+      {!loading && !error && !rows.length && <div className="empty"><p>該当なし</p></div>}
+    </div>
+    {rows.length > 0 && <div className="table-footer">{offset + 1}–{offset + rows.length} / {total}件</div>}
+  </>;
+}
+
 /** 売上・請求 page: one month of plan vs billed, and that month's MF invoices. */
 export function LiveBilling({session, onAuthError, onOpenProperty}: {session: Session; onAuthError: () => void; onOpenProperty: (code: string) => void}) {
   const months = useApi<BillingMonth[]>(session, '/api/v1/billing/months', onAuthError);
@@ -91,16 +172,16 @@ export function LiveBilling({session, onAuthError, onOpenProperty}: {session: Se
   const [status, setStatus] = useState<ReconStatus | ''>('');
   const [q, setQ] = useState('');
   useEffect(() => { if (!month && months.data?.length) setMonth(months.data[0].month); }, [months.data, month]);
-  const recon = useApi<Reconciliation>(session, month && view === 'recon' ? '/api/v1/billing/reconciliation' + query({month}) : null, onAuthError);
-  const invoices = useApi<Page<SalesInvoice>>(session, month && view === 'invoices' ? '/api/v1/sales-invoices' + query({month}) : null, onAuthError);
-  const key = q.trim().toLowerCase();
-  const hit = (...v: (string | null | undefined)[]) => !key || v.some(s => s?.toLowerCase().includes(key));
-  const order: ReconStatus[] = ['diff', 'unbilled', 'unplanned', 'match'];
-  const rows = (recon.data?.items ?? []).filter(r => (!status || r.status === status) && hit(r.propertyName, r.propertyCode, r.customerName, r.itemCode, r.name))
-    .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
-  const invRows = (invoices.data?.items ?? []).filter(v => hit(v.invoiceNo, v.customerName, v.subject));
+  const key = q.trim();
+  const recon = useBillingList<ReconItem, Reconciliation>(session, month && view === 'recon' ? '/api/v1/billing/reconciliation' : null,
+    {month, status, q: key}, onAuthError, 'cbs-table-billing-reconciliation', reconColumns, 'status');
+  const invoices = useBillingList<SalesInvoice, Page<SalesInvoice>>(session, month && view === 'invoices' ? '/api/v1/sales-invoices' : null,
+    {month, q: key}, onAuthError, 'cbs-table-billing-invoices', invoiceColumns);
+  const rows = (recon.data?.items ?? []).map((row, i) => ({...row, id: row.contractLineId ?? String(recon.offset + i)}));
+  // Status counts describe the whole month, even when a filtered page is loading.
+  const reconCounts = recon.previousData?.month === month ? recon.previousData.counts : undefined;
   const current = months.data?.find(m => m.month === month);
-  const total = recon.data ? Object.values(recon.data.counts).reduce((a, b) => a + (b ?? 0), 0) : 0;
+  const total = Object.values(reconCounts ?? {}).reduce((a, b) => a + (b ?? 0), 0);
 
   return <section className="card list-card">
     <div className="toolbar">
@@ -119,45 +200,24 @@ export function LiveBilling({session, onAuthError, onOpenProperty}: {session: Se
     {view === 'recon' && month && <>
       <div className="segmented status-filter">
         <button className={status === '' ? 'selected' : ''} onClick={() => setStatus('')}>すべて <small>{total}</small></button>
-        {order.map(s =>
-          <button key={s} className={status === s ? 'selected' : ''} onClick={() => setStatus(s)}>{reconLabels[s]} <small>{recon.data?.counts[s] ?? 0}</small></button>)}
+        {statusOrder.map(s =>
+          <button key={s} className={status === s ? 'selected' : ''} onClick={() => setStatus(s)}>{reconLabels[s]} <small>{reconCounts?.[s] ?? 0}</small></button>)}
       </div>
-      {recon.error && <p className="error">{recon.error}</p>}
-      <div className="table-wrap"><table className="recon-list">
-        <thead><tr><th>状態</th><th>物件</th><th>取引先</th><th>品目コード</th><th>業務項目 / 品名</th><th>部署</th><th className="num">請求一覧</th><th className="num">MF</th><th className="num">差額</th><th>請求書番号</th></tr></thead>
-        <tbody>{rows.map((r, i) => <tr key={(r.contractLineId ?? '') + i}>
-          <td><ReconBadge status={r.status}/></td>
-          <td>{r.propertyCode ? <button className="row-title" onClick={() => onOpenProperty(r.propertyCode!)}>{r.propertyName}</button> : <span className="muted">—</span>}
-            {r.propertyCode && <small>{r.propertyCode}</small>}</td>
-          <td>{r.customerName}</td>
-          <td>{r.itemCode}{!r.contractLineId && r.kind !== 'contract' && <small>{kindLabels[r.kind] ?? r.kind}</small>}</td>
-          <td className="wrap">{r.name}</td><td>{r.department}</td>
-          <td className="num">{r.planned != null ? yen(r.planned) : r.planNote ?? ''}</td>
-          <td className="num">{yen(r.billed)}</td>
-          <td className="num">{r.status === 'match' ? '' : yen(r.diff)}</td>
-          <td>{r.invoiceNos.join('、')}</td>
-        </tr>)}</tbody>
-      </table>
-        {recon.data && !rows.length && <div className="empty"><p>該当なし</p></div>}
-        {recon.loading && !recon.data && <div className="empty"><p>読み込み中…</p></div>}
-      </div>
+      <BillingTable key="recon" columns={reconColumns.map(column => column.id === 'property' ? {
+        ...column,
+        render: (r: ReconItem) => r.propertyCode
+          ? <><button type="button" className="row-title" onClick={() => onOpenProperty(r.propertyCode!)}>{r.propertyName ?? r.propertyCode}</button><small>{r.propertyCode}</small></>
+          : <span className="muted">—</span>,
+      } : column)} rows={rows} total={recon.data?.total ?? 0}
+        prefs={recon.prefs} onPrefs={recon.setPrefs} sort={recon.sort} onSort={recon.setSort}
+        page={recon.page} onPage={recon.onPage} loading={recon.loading} error={recon.error}/>
     </>}
-    {view === 'invoices' && month && <div className="table-wrap">
-      {invoices.error && <p className="error">{invoices.error}</p>}
-      <table className="recon-list">
-        <thead><tr><th>請求書番号</th><th>取引先</th><th>件名</th><th>請求日</th><th>タグ</th><th className="num">小計</th><th className="num">合計</th><th className="num">明細</th><th className="num">未照合</th></tr></thead>
-        <tbody>{invRows.map(v => <tr key={v.id}>
-          <td>{v.invoiceNo}</td><td>{v.customerName}</td><td className="wrap">{v.subject}</td>
-          <td>{v.invoiceDate.slice(0, 10)}</td><td className="wrap">{v.tags.join('、')}</td>
-          <td className="num">{yen(v.subtotal)}</td><td className="num">{yen(v.total)}</td><td className="num">{v.lines}</td><td className="num">{v.unlinked || ''}</td>
-        </tr>)}</tbody>
-      </table>
-      {invoices.loading && !invoices.data && <div className="empty"><p>読み込み中…</p></div>}
-    </div>}
+    {view === 'invoices' && month &&
+      <BillingTable key="invoices" columns={invoiceColumns} rows={invoices.data?.items ?? []} total={invoices.data?.total ?? 0}
+        prefs={invoices.prefs} onPrefs={invoices.setPrefs} sort={invoices.sort} onSort={invoices.setSort}
+        page={invoices.page} onPage={invoices.onPage} loading={invoices.loading} error={invoices.error}/>}
+
   </section>;
 }
 
 /** 自動化: placeholder until the automation work starts. */
-export function LiveAutomation() {
-  return <section className="card"><div className="empty"><h3>自動化</h3><p>準備中</p></div></section>;
-}
