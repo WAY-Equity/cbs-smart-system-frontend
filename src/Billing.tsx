@@ -147,7 +147,6 @@ function BillingTable<T extends {id: string}>({
   columns: Column<T>[]; rows: T[]; total: number; prefs: TablePrefs; onPrefs: (p: TablePrefs) => void;
   sort: string; onSort: (s: string) => void; page: number; onPage: (p: number) => void; loading: boolean; error: string;
 }) {
-  const offset = (page - 1) * prefs.pageSize;
   return <>
     <div className="toolbar">
       <span className="count">{loading ? '読み込み中…' : `${total}件`}</span>
@@ -155,12 +154,9 @@ function BillingTable<T extends {id: string}>({
       <PrefsButton columns={columns} prefs={prefs} onChange={onPrefs}/>
     </div>
     {error && <p className="error" role="alert">{error}</p>}
-    <div className="table-wrap">
-      <DataTable columns={columns} prefs={prefs} rows={rows} sort={sort} onSort={onSort}
-        onWidthsChange={widths => onPrefs({...prefs, widths})}/>
-      {!loading && !error && !rows.length && <div className="empty"><p>該当なし</p></div>}
-    </div>
-    {rows.length > 0 && <div className="table-footer">{offset + 1}–{offset + rows.length} / {total}件</div>}
+    <DataTable columns={columns} prefs={prefs} rows={rows} sort={sort} onSort={onSort}
+      onWidthsChange={widths => onPrefs({...prefs, widths})} page={page} total={total} onPage={onPage}
+      emptyState={!loading && !error && <div className="empty"><p>該当なし</p></div>}/>
   </>;
 }
 

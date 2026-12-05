@@ -241,14 +241,10 @@ export function LiveProperties({session, lookups, branch, onAuthError, notify, i
         <PrefsButton columns={propertyColumns} prefs={prefs} onChange={setPrefs}/>
       </div>
       {error && <p className="error" role="alert">{error} <button onClick={reload}><RefreshCw size={14}/>再読み込み</button></p>}
-      <div className="table-wrap">
-        {data && <DataTable columns={propertyColumns} prefs={prefs} rows={data.items} sort={sort} onSort={setSort} onWidthsChange={widths => setPrefs(p => ({...p, widths}))} onOpen={p => openProperty(p.id)}/>}
-        {data && !data.items.length && <div className="empty"><Search size={28}/><h3>一致する物件がありません</h3></div>}
-      </div>
-      {data && data.total > 0 && <div className="table-footer">
-        <span>{(page - 1) * prefs.pageSize + 1}–{(page - 1) * prefs.pageSize + data.items.length} / {data.total}件</span>
-        <Pager page={page} pageSize={prefs.pageSize} total={data.total} onPage={p => { setPage(p); window.scrollTo({top: 0}); }}/>
-      </div>}
+      {data && <DataTable columns={propertyColumns} prefs={prefs} rows={data.items} sort={sort} onSort={setSort}
+        onWidthsChange={widths => setPrefs(p => ({...p, widths}))} onOpen={p => openProperty(p.id)}
+        page={page} total={data.total} onPage={setPage}
+        emptyState={<div className="empty"><Search size={28}/><h3>一致する物件がありません</h3></div>}/>}
     </section>
 
     <Dialog open={openId !== null} onClose={() => setOpenId(null)}>
@@ -406,14 +402,10 @@ export function LiveParties({session, lookups, onAuthError, notify, onOpenProper
         <PrefsButton columns={partyColumns} prefs={prefs} onChange={setPrefs}/>
       </div>
       {error && <p className="error" role="alert">{error} <button onClick={reload}><RefreshCw size={14}/>再読み込み</button></p>}
-      <div className="table-wrap">
-        {data && <DataTable columns={partyColumns} prefs={prefs} rows={data.items} sort={sort} onSort={setSort} onWidthsChange={widths => setPrefs(p => ({...p, widths}))} onOpen={p => openParty(p.id)}/>}
-        {data && !data.items.length && <div className="empty"><Search size={28}/><h3>一致する取引先がありません</h3></div>}
-      </div>
-      {data && data.total > 0 && <div className="table-footer">
-        <span>{(page - 1) * prefs.pageSize + 1}–{(page - 1) * prefs.pageSize + data.items.length} / {data.total}件</span>
-        <Pager page={page} pageSize={prefs.pageSize} total={data.total} onPage={p => { setPage(p); window.scrollTo({top: 0}); }}/>
-      </div>}
+      {data && <DataTable columns={partyColumns} prefs={prefs} rows={data.items} sort={sort} onSort={setSort}
+        onWidthsChange={widths => setPrefs(p => ({...p, widths}))} onOpen={p => openParty(p.id)}
+        page={page} total={data.total} onPage={setPage}
+        emptyState={<div className="empty"><Search size={28}/><h3>一致する取引先がありません</h3></div>}/>}
     </section>
 
     <Dialog open={openId !== null} onClose={() => setOpenId(null)}>

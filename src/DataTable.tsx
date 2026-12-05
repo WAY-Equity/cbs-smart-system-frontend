@@ -171,8 +171,9 @@ export function PrefsButton<T>({columns, prefs, onChange}: {columns: Column<T>[]
   </>;
 }
 
-export function DataTable<T extends {id: string}>({columns, prefs, rows, sort, onSort, onOpen, onWidthsChange}: {
+export function DataTable<T extends {id: string}>({columns, prefs, rows, sort, onSort, onOpen, onWidthsChange, page, total, onPage, emptyState}: {
   columns: Column<T>[]; prefs: TablePrefs; rows: T[]; sort: string; onSort: (s: string) => void;
+  page: number; total: number; onPage: (p: number) => void; emptyState?: ReactNode;
   onOpen?: (row: T) => void; onWidthsChange: (widths: TablePrefs['widths']) => void;
 }) {
   const table = useRef<HTMLTableElement>(null);
@@ -191,45 +192,58 @@ export function DataTable<T extends {id: string}>({columns, prefs, rows, sort, o
   };
   const finish = () => { drag.current = null; setDraft(null); };
 
-  return <table ref={table} className={'live-table text-' + prefs.textSize + (onOpen ? ' has-row-action' : '') + (sized ? ' sized-columns' : '')}
-    style={sized ? {'--table-width': shown.reduce((sum, c) => sum + widthFor(c.id), 0) + 'px'} as CSSProperties : undefined}>
-    {sized && <colgroup>{shown.map(c => <col key={c.id} style={{width: widthFor(c.id)}}/>)}</colgroup>}
-    <thead><tr>{shown.map(c => <SortHeader key={c.id} col={c} sort={sort} onSort={onSort}>
-      <button type="button" className="column-resize" aria-label={c.label + 'の列幅を調整'}
-        title="ドラッグまたは左右キーで列幅を調整"
-        onPointerDown={e => {
-          if (e.button !== 0 || drag.current) return;
-          const widths = measuredWidths();
-          drag.current = {pointer: e.pointerId, x: e.clientX, id: c.id, widths};
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }}
-        onPointerMove={e => {
-          const active = drag.current;
-          if (active?.pointer === e.pointerId && Math.abs(e.clientX - active.x) >= 2) {
-            setDraft({...active.widths, [active.id]: columnWidth(active.widths[active.id] + e.clientX - active.x)});
-          }
-        }}
-        onPointerUp={e => {
-          const active = drag.current;
-          if (active?.pointer !== e.pointerId) return;
-          if (Math.abs(e.clientX - active.x) >= 2) {
-            onWidthsChange({...active.widths, [active.id]: columnWidth(active.widths[active.id] + e.clientX - active.x)});
-          }
-          finish();
-        }}
-        onPointerCancel={e => { if (drag.current?.pointer === e.pointerId) finish(); }}
-        onLostPointerCapture={e => { if (drag.current?.pointer === e.pointerId) finish(); }}
-        onKeyDown={e => {
-          if (drag.current || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
-          e.preventDefault();
-          const widths = measuredWidths();
-          onWidthsChange({...widths, [c.id]: columnWidth(widths[c.id] + (e.key === 'ArrowLeft' ? -10 : 10))});
-        }}/>
-    </SortHeader>)}</tr></thead>
-    <tbody>{rows.map(r => (
-      <tr key={r.id} onClick={onOpen && (() => onOpen(r))}>
-        {shown.map(c => <td key={c.id} data-label={c.label} data-col={c.id} className={c.className}>{c.render(r)}</td>)}
-      </tr>
-    ))}</tbody>
-  </table>;
+  const offset = (page - 1) * prefs.pageSize;
+  return <>
+    <div className="table-wrap">
+      <table ref={table} className={'live-table text-' + prefs.textSize + (onOpen ? ' has-row-action' : '') + (sized ? ' sized-columns' : '')}
+        style={sized ? {'--table-width': shown.reduce((sum, c) => sum + widthFor(c.id), 0) + 'px'} as CSSProperties : undefined}>
+        {sized && <colgroup>{shown.map(c => <col key={c.id} style={{width: widthFor(c.id)}}/>)}</colgroup>}
+        <thead><tr>{shown.map(c => <SortHeader key={c.id} col={c} sort={sort} onSort={onSort}>
+          <button type="button" className="column-resize" aria-label={c.label + 'の列幅を調整'}
+            title="ドラッグまたは左右キーで列幅を調整"
+            onPointerDown={e => {
+              if (e.button !== 0 || drag.current) return;
+              const widths = measuredWidths();
+              drag.current = {pointer: e.pointerId, x: e.clientX, id: c.id, widths};
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={e => {
+              const active = drag.current;
+              if (active?.pointer === e.pointerId && Math.abs(e.clientX - active.x) >= 2) {
+                setDraft({...active.widths, [active.id]: columnWidth(active.widths[active.id] + e.clientX - active.x)});
+              }
+            }}
+            onPointerUp={e => {
+              const active = drag.current;
+              if (active?.pointer !== e.pointerId) return;
+              if (Math.abs(e.clientX - active.x) >= 2) {
+                onWidthsChange({...active.widths, [active.id]: columnWidth(active.widths[active.id] + e.clientX - active.x)});
+              }
+              finish();
+            }}
+            onPointerCancel={e => { if (drag.current?.pointer === e.pointerId) finish(); }}
+            onLostPointerCapture={e => { if (drag.current?.pointer === e.pointerId) finish(); }}
+            onKeyDown={e => {
+              if (drag.current || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+              e.preventDefault();
+              const widths = measuredWidths();
+              onWidthsChange({...widths, [c.id]: columnWidth(widths[c.id] + (e.key === 'ArrowLeft' ? -10 : 10))});
+            }}/>
+        </SortHeader>)}</tr></thead>
+        <tbody>{rows.map(r => (
+          <tr key={r.id} onClick={onOpen && (() => onOpen(r))}>
+            {shown.map(c => <td key={c.id} data-label={c.label} data-col={c.id} className={c.className}>{c.render(r)}</td>)}
+          </tr>
+        ))}</tbody>
+      </table>
+      {!rows.length && emptyState}
+    </div>
+    {rows.length > 0 && total > 0 && <div className="table-footer">
+      <span>{offset + 1}–{offset + rows.length} / {total}件</span>
+      <Pager page={page} pageSize={prefs.pageSize} total={total} onPage={nextPage => {
+        onPage(nextPage);
+        window.scrollTo({top: 0});
+      }}/>
+    </div>}
+  </>;
 }
