@@ -1,7 +1,9 @@
 // Public SPA identifiers, safe to include in the browser bundle. Never add a client secret.
+export const isStaging = import.meta.env.MODE === 'staging';
+
 export const authConfig = {
   domain: 'dev-m4cnup0ujpc2l7wn.us.auth0.com',
-  clientId: 'hJYhsluI7zSN0JvevTtUODyMvInFN036',
+  clientId: import.meta.env.VITE_AUTH0_CLIENT_ID || 'hJYhsluI7zSN0JvevTtUODyMvInFN036',
   logo: 'https://db8os8tanj5pj.cloudfront.net/assets/logo/cbs-logo.png',
 };
 

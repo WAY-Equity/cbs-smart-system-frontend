@@ -2,12 +2,13 @@ name: CBS Smart System CloudFront
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, stg]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build:
+    environment: ${{ github.ref == 'refs/heads/stg' && github.event_name != 'pull_request' && 'staging' || '' }}
     env:
       VITE_CBS_FEEDBACK_ORIGIN: ${{ vars.CBS_FEEDBACK_ORIGIN || (github.event_name == 'pull_request' && 'https://feedback.invalid') || '' }}
     runs-on: ubuntu-latest
@@ -23,7 +24,17 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - if: github.ref == 'refs/heads/stg' && github.event_name != 'pull_request'
+        run: |
+          test -n "$VITE_API_URL"
+          test -n "$VITE_AUTH0_CLIENT_ID"
+          pnpm typecheck
+          pnpm exec vite build --mode staging
+        env:
+          VITE_API_URL: ${{ vars.STAGING_API_URL }}
+          VITE_AUTH0_CLIENT_ID: ${{ vars.STAGING_AUTH0_CLIENT_ID }}
+      - if: github.ref != 'refs/heads/stg' || github.event_name == 'pull_request'
+        run: pnpm build
         env:
           # Empty (the default) keeps the localStorage demo. Set the repository
           # variable to the API URL once the backend is deployed.
@@ -34,12 +45,12 @@ jobs:
           path: dist/
   deploy:
     needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.CBS_CLOUDFRONT_ENABLED == 'true'
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/stg' || (github.ref == 'refs/heads/main' && vars.CBS_CLOUDFRONT_ENABLED == 'true'))
     runs-on: ubuntu-latest
     environment:
-      name: production
+      name: ${{ github.ref == 'refs/heads/stg' && 'staging' || 'production' }}
       url: ${{ vars.WEBSITE_URL }}
-    concurrency: cbs-smart-system-production
+    concurrency: cbs-smart-system-${{ github.ref_name }}
     permissions:
       contents: read
       id-token: write
@@ -51,12 +62,12 @@ jobs:
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
         with:
           aws-region: ap-northeast-1
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-to-assume: ${{ github.ref == 'refs/heads/stg' && vars.STAGING_AWS_ROLE_ARN || (github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN) || '' }}
       - run: |
           aws s3 sync dist/ "s3://$WEBSITE_BUCKET/" --exclude index.html
           aws s3 cp dist/index.html "s3://$WEBSITE_BUCKET/index.html" --cache-control no-cache
           invalidation=$(aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths '/' '/index.html' --query 'Invalidation.Id' --output text)
           aws cloudfront wait invalidation-completed --distribution-id "$DISTRIBUTION_ID" --id "$invalidation"
         env:
-          WEBSITE_BUCKET: ${{ vars.WEBSITE_BUCKET }}
-          DISTRIBUTION_ID: ${{ vars.DISTRIBUTION_ID }}
+          WEBSITE_BUCKET: ${{ github.ref == 'refs/heads/stg' && vars.STAGING_WEBSITE_BUCKET || (github.ref == 'refs/heads/main' && vars.WEBSITE_BUCKET) || '' }}
+          DISTRIBUTION_ID: ${{ github.ref == 'refs/heads/stg' && vars.STAGING_DISTRIBUTION_ID || (github.ref == 'refs/heads/main' && vars.DISTRIBUTION_ID) || '' }}

@@ -3,7 +3,7 @@ import { Auth0Provider, useAuth0 } from '@auth0/auth0-react';
 import { LogOut, Mail } from 'lucide-react';
 import App from './App';
 import UploadPage from './UploadPage';
-import { authConfig, safeReturnTo } from './auth-config';
+import { authConfig, isStaging, safeReturnTo } from './auth-config';
 
 function AuthenticatedDemo() {
   const auth = useAuth0();
@@ -43,7 +43,10 @@ function AuthenticatedDemo() {
       .catch(() => { setFailed(true); setBusy(false); });
   };
   if (auth.isLoading) return <main className="auth-gate" role="status"><img className="auth-logo" src={authConfig.logo} alt="CBS"/><p>ログイン情報を確認しています…</p></main>;
-  const unverified = auth.isAuthenticated && auth.user?.email_verified !== true;
+  const unverified = auth.isAuthenticated && (
+    auth.user?.email_verified !== true ||
+    (isStaging && !/^[^@\s]+@wayequity\.co$/i.test(auth.user?.email ?? ''))
+  );
   if (!auth.isAuthenticated || auth.error || expired || unverified) return (
     <main className="auth-gate">
       <section className="auth-card">
@@ -63,7 +66,7 @@ function AuthenticatedDemo() {
     </main>
   );
   const account = <div className="auth-account"><span title={auth.user?.email}>{auth.user?.email}</span><button type="button" className="icon-button" aria-label="ログアウト" title="ログアウト" disabled={busy} onClick={logout}><LogOut size={17}/></button>{failed && <span role="alert">ログアウトできませんでした。</span>}</div>;
-  if (new URLSearchParams(search).get('page') === 'upload') return <><header className="auth-upload-header"><a href="/" onClick={navigate}>CBSスマートシステム</a>{account}</header><UploadPage/></>;
+  if (!isStaging && new URLSearchParams(search).get('page') === 'upload') return <><header className="auth-upload-header"><a href="/" onClick={navigate}>CBSスマートシステム</a>{account}</header><UploadPage/></>;
   return <App accountActions={account}/>;
 }
 
