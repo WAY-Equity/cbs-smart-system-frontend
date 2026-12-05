@@ -192,8 +192,8 @@ export function DataTable<T extends {id: string}>({columns, prefs, rows, sort, o
   const finish = () => { drag.current = null; setDraft(null); };
 
   return <table ref={table} className={'live-table text-' + prefs.textSize + (onOpen ? ' has-row-action' : '') + (sized ? ' sized-columns' : '')}
-    style={sized ? {'--table-width': (shown.reduce((sum, c) => sum + widthFor(c.id), 0) + (onOpen ? 48 : 0)) + 'px'} as CSSProperties : undefined}>
-    {sized && <colgroup>{shown.map(c => <col key={c.id} style={{width: widthFor(c.id)}}/>)}{onOpen && <col style={{width: 48}}/>}</colgroup>}
+    style={sized ? {'--table-width': shown.reduce((sum, c) => sum + widthFor(c.id), 0) + 'px'} as CSSProperties : undefined}>
+    {sized && <colgroup>{shown.map(c => <col key={c.id} style={{width: widthFor(c.id)}}/>)}</colgroup>}
     <thead><tr>{shown.map(c => <SortHeader key={c.id} col={c} sort={sort} onSort={onSort}>
       <button type="button" className="column-resize" aria-label={c.label + 'の列幅を調整'}
         title="ドラッグまたは左右キーで列幅を調整"
@@ -225,11 +225,10 @@ export function DataTable<T extends {id: string}>({columns, prefs, rows, sort, o
           const widths = measuredWidths();
           onWidthsChange({...widths, [c.id]: columnWidth(widths[c.id] + (e.key === 'ArrowLeft' ? -10 : 10))});
         }}/>
-    </SortHeader>)}{onOpen && <th/>}</tr></thead>
+    </SortHeader>)}</tr></thead>
     <tbody>{rows.map(r => (
       <tr key={r.id} onClick={onOpen && (() => onOpen(r))}>
         {shown.map(c => <td key={c.id} data-label={c.label} data-col={c.id} className={c.className}>{c.render(r)}</td>)}
-        {onOpen && <td className="live-chevron"><ChevronRight size={18}/></td>}
       </tr>
     ))}</tbody>
   </table>;
