@@ -8,7 +8,6 @@ permissions:
   contents: read
 jobs:
   build:
-    environment: ${{ github.ref == 'refs/heads/stg' && github.event_name != 'pull_request' && 'staging' || '' }}
     env:
       VITE_CBS_FEEDBACK_ORIGIN: ${{ vars.CBS_FEEDBACK_ORIGIN || (github.event_name == 'pull_request' && 'https://feedback.invalid') || '' }}
     runs-on: ubuntu-latest
